@@ -147,6 +147,16 @@ describe('POST /api/v1/orders/:id/payments', () => {
     expect(res.status).toBe(403);
   });
 
+  it('refuses a write without an Origin header', async () => {
+    const res = await request(testApp(identity, db.pool))
+      .post(`/api/v1/orders/${randomUUID()}/payments`)
+      .set('X-CSRF-Token', 'x')
+      .set('Idempotency-Key', randomUUID())
+      .set('Cookie', `__Host-bp_s_at=${collector}; __Host-bp_csrf=x`)
+      .send({ method: 'cash', amount_cents: 500 });
+    expect(res.status).toBe(403);
+  });
+
   it('uses the user id and an empty name when the token has no staff id or name', async () => {
     const bare = await identity.sign(['payments.collect'], {});
     const res = await pay(randomUUID(), { method: 'cash', amount_cents: 500 }, randomUUID(), bare);

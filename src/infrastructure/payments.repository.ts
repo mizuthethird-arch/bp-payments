@@ -1,5 +1,4 @@
-import type { RowDataPacket } from 'mysql2/promise';
-import type { PoolConnection } from 'mysql2/promise';
+import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { DbPool } from '@barpraza/service-kit';
 import type { Charge, PaymentMethod } from '../domain/payment.js';
 
@@ -55,9 +54,10 @@ export async function insertPayment(
   );
 }
 
-export async function readPayment(db: Db, venueId: string, id: string): Promise<Payment | null> {
+/** A payment just written on the same transaction. */
+export async function readPayment(db: Db, venueId: string, id: string): Promise<Payment> {
   const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM payments WHERE venue_id = ? AND id = ?', [venueId, id]);
-  return rows[0] ? toPayment(rows[0]) : null;
+  return toPayment(rows[0] as RowDataPacket);
 }
 
 /** The payments of one order, oldest first. */

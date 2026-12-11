@@ -39,7 +39,7 @@ export function createPaymentsService(deps: { pool: DbPool }): PaymentsService {
         entityId: id,
         data: { order_id: orderId, method: charge.method, amount_cents: String(charge.amount_cents) },
       });
-      return (await readPayment(tx, actor.venueId, id)) as Payment;
+      return readPayment(tx, actor.venueId, id);
     },
 
     async ofOrder(venueId, orderId) {
