@@ -1,12 +1,48 @@
-import { createBroker, createLogger, createPool, listenForShutdown, loadConfig } from '@barpraza/service-kit';
+import {
+  createAuth,
+  createBroker,
+  createLogger,
+  createPool,
+  createRelay,
+  createSessionDenylist,
+  listenForShutdown,
+} from '@barpraza/service-kit';
+import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { createPaymentsService } from './application/payments.service.js';
+import { loadPaymentsConfig } from './config.js';
 
-const config = loadConfig();
+const config = loadPaymentsConfig();
 const logger = createLogger(config.LOG_LEVEL);
 const pool = createPool(config);
 const broker = createBroker(config.RABBITMQ_URL);
+const valkey = new Redis(config.VALKEY_URL, { maxRetriesPerRequest: 1 });
+valkey.on('error', (error) => logger.error({ err: error }, 'valkey failed'));
+const relay = createRelay({ pool, broker, onError: (error) => logger.error({ err: error }, 'outbox relay failed') });
+relay.start();
 
-const server = buildApp(config.SERVICE_NAME, pool, logger, broker).listen(config.PORT, () => {
+const app = buildApp({
+  serviceName: config.SERVICE_NAME,
+  pool,
+  logger,
+  broker,
+  payments: createPaymentsService({ pool }),
+  auth: createAuth({
+    jwksUrl: config.JWKS_URL,
+    issuer: config.JWT_ISSUER,
+    staffCookie: config.STAFF_COOKIE,
+    denylist: createSessionDenylist(valkey),
+  }),
+  staffCookie: config.STAFF_COOKIE,
+  csrfCookie: config.CSRF_COOKIE,
+  csrfAllowedOrigins: config.CSRF_ALLOWED_ORIGINS,
+});
+const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'listening');
 });
-listenForShutdown({ server, pool, logger, consumers: [{ stop: () => broker.close() }] });
+listenForShutdown({
+  server,
+  pool,
+  logger,
+  consumers: [relay, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
+});

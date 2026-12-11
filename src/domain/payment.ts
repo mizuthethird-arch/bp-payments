@@ -1,0 +1,32 @@
+export type PaymentMethod = 'cash' | 'card_terminal';
+
+export interface PaymentInput {
+  method: PaymentMethod;
+  amount_cents: number;
+  tendered_cents?: number | undefined;
+}
+
+export interface Charge {
+  method: PaymentMethod;
+  amount_cents: number;
+  tendered_cents: number | null;
+  change_cents: number;
+}
+
+/** The most one payment can record: 10,000 euros. */
+export const MAX_AMOUNT_CENTS = 1_000_000;
+
+/**
+ * Checks a payment taken at pickup and works out the change. Cash may say what the customer handed over
+ * (never less than the amount); the card terminal charges the exact amount, so it takes no tendered amount.
+ */
+export function toCharge(input: PaymentInput): Charge | { invalid: string } {
+  const { method, amount_cents: amount, tendered_cents: tendered } = input;
+  if (method === 'card_terminal') {
+    if (tendered !== undefined) return { invalid: 'tendered_cents is only for cash' };
+    return { method, amount_cents: amount, tendered_cents: null, change_cents: 0 };
+  }
+  const given = tendered ?? amount;
+  if (given < amount) return { invalid: 'tendered_cents cannot be less than amount_cents' };
+  return { method, amount_cents: amount, tendered_cents: given, change_cents: given - amount };
+}
