@@ -65,12 +65,7 @@ export function testApp(identity: Identity, pool: DbPool): Express {
 }
 
 /** A request with a staff session and a valid CSRF pair. */
-export function asStaff(
-  app: Express,
-  method: 'get' | 'post',
-  path: string,
-  token: string,
-) {
+export function asStaff(app: Express, method: 'get' | 'post', path: string, token: string) {
   const agent = request(app);
   return agent[method](path)
     .set('Origin', ORIGIN)

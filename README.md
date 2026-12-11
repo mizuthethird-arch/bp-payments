@@ -4,10 +4,10 @@ Payments service of Bar Praza. In v1 the bar charges at pickup with cash or its 
 
 ## Routes
 
-| Route                              | Access                                          | What it does                                                                                     |
-| ---------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `POST /api/v1/orders/{id}/payments` | payments.collect + CSRF + `Idempotency-Key`     | Records a `cash` or `card_terminal` payment in whole cents. Cash may send `tendered_cents` for the change. |
-| `GET /api/v1/orders/{id}/payments`  | payments.collect                                | The payments of one order, oldest first, with `paid_cents`.                                      |
+| Route                               | Access                                      | What it does                                                                                               |
+| ----------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/orders/{id}/payments` | payments.collect + CSRF + `Idempotency-Key` | Records a `cash` or `card_terminal` payment in whole cents. Cash may send `tendered_cents` for the change. |
+| `GET /api/v1/orders/{id}/payments`  | payments.collect                            | The payments of one order, oldest first, with `paid_cents`.                                                |
 
 Every payment writes `payment.succeeded` (ordering marks the order paid from it) and an `audit.entry` through the outbox, in the same transaction. The same `Idempotency-Key` with the same body records the payment once.
 

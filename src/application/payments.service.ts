@@ -12,7 +12,12 @@ export interface OrderPayments {
 }
 
 export interface PaymentsService {
-  record(tx: PoolConnection, actor: Actor, orderId: string, input: PaymentInput): Promise<Payment | { invalid: string }>;
+  record(
+    tx: PoolConnection,
+    actor: Actor,
+    orderId: string,
+    input: PaymentInput,
+  ): Promise<Payment | { invalid: string }>;
   ofOrder(venueId: string, orderId: string): Promise<OrderPayments>;
 }
 
@@ -26,7 +31,14 @@ export function createPaymentsService(deps: { pool: DbPool }): PaymentsService {
       const charge = toCharge(input);
       if ('invalid' in charge) return charge;
       const id = randomUUID();
-      await insertPayment(tx, { id, venueId: actor.venueId, orderId, charge, takenBy: actor.staffId, takenByName: actor.name });
+      await insertPayment(tx, {
+        id,
+        venueId: actor.venueId,
+        orderId,
+        charge,
+        takenBy: actor.staffId,
+        takenByName: actor.name,
+      });
       await outboxOf(actor.venueId).enqueue(tx, 'payment.succeeded', {
         payment_id: id,
         order_id: orderId,

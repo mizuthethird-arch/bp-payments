@@ -28,9 +28,10 @@ beforeEach(async () => {
 });
 
 async function outbox(type: string): Promise<Record<string, unknown>[]> {
-  const [rows] = await db.pool.query<RowDataPacket[]>('SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at', [
-    type,
-  ]);
+  const [rows] = await db.pool.query<RowDataPacket[]>(
+    'SELECT payload FROM outbox WHERE type = ? ORDER BY occurred_at',
+    [type],
+  );
   return rows.map((row) => (typeof row['payload'] === 'string' ? JSON.parse(row['payload']) : row['payload']));
 }
 
@@ -91,9 +92,12 @@ describe('POST /api/v1/orders/:id/payments', () => {
   });
 
   it('refuses a request without an Idempotency-Key', async () => {
-    const res = await asStaff(testApp(identity, db.pool), 'post', `/api/v1/orders/${randomUUID()}/payments`, collector).send(
-      { method: 'cash', amount_cents: 500 },
-    );
+    const res = await asStaff(
+      testApp(identity, db.pool),
+      'post',
+      `/api/v1/orders/${randomUUID()}/payments`,
+      collector,
+    ).send({ method: 'cash', amount_cents: 500 });
     expect(res.status).toBe(400);
   });
 
