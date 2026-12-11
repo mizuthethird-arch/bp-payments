@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { startMysql, type MysqlHandle, type TestDatabase } from '@barpraza/testing';
+import { expectMatchesOpenApi, startMysql, type MysqlHandle, type TestDatabase } from '@barpraza/testing';
 import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -45,6 +45,7 @@ describe('POST /api/v1/orders/:id/payments', () => {
     const orderId = randomUUID();
     const res = await pay(orderId, { method: 'cash', amount_cents: 1250, tendered_cents: 2000 });
     expect(res.status).toBe(201);
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
     expect(res.body).toMatchObject({
       order_id: orderId,
       method: 'cash',
@@ -69,6 +70,7 @@ describe('POST /api/v1/orders/:id/payments', () => {
   it('records a card-terminal payment for the exact amount', async () => {
     const res = await pay(randomUUID(), { method: 'card_terminal', amount_cents: 1800 });
     expect(res.status).toBe(201);
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
     expect(res.body).toMatchObject({ method: 'card_terminal', tendered_cents: null, change_cents: 0 });
   });
 
@@ -89,6 +91,7 @@ describe('POST /api/v1/orders/:id/payments', () => {
     const res = await pay(orderId, { method: 'cash', amount_cents: 600 }, key);
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('idempotency_key_reused');
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
   });
 
   it('refuses a request without an Idempotency-Key', async () => {
@@ -115,6 +118,7 @@ describe('POST /api/v1/orders/:id/payments', () => {
     const res = await pay(randomUUID(), body);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('validation_error');
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
     const [rows] = await db.pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM payments');
     expect(Number(rows[0]?.['n'])).toBe(0);
     expect(await outbox('payment.succeeded')).toHaveLength(0);
@@ -130,6 +134,7 @@ describe('POST /api/v1/orders/:id/payments', () => {
     const cook = await identity.sign(['console.status']);
     const res = await pay(randomUUID(), { method: 'cash', amount_cents: 500 }, randomUUID(), cook);
     expect(res.status).toBe(403);
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
   });
 
   it('refuses a request without a session', async () => {
@@ -179,6 +184,7 @@ describe('GET /api/v1/orders/:id/payments', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body.paid_cents).toBe(1800);
+    expectMatchesOpenApi(res, 'payments', 'getOrdersByIdPayments');
     expect(res.body.items.map((p: { method: string }) => p.method)).toEqual(['cash', 'card_terminal']);
   });
 
@@ -199,6 +205,7 @@ describe('GET /api/v1/orders/:id/payments', () => {
   it('answers 404 for an order id that is not a UUID', async () => {
     const res = await asStaff(testApp(identity, db.pool), 'get', '/api/v1/orders/abc/payments', collector);
     expect(res.status).toBe(404);
+    expectMatchesOpenApi(res, 'payments', 'getOrdersByIdPayments');
   });
 
   it('answers /readyz when MySQL and RabbitMQ answer', async () => {
