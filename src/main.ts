@@ -11,6 +11,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { loadPaymentsConfig } from './config.js';
+import { createOrderTotalReader } from './infrastructure/ordering-client.js';
 
 const config = loadPaymentsConfig();
 const logger = createLogger(config.LOG_LEVEL);
@@ -18,6 +19,19 @@ const pool = createPool(config);
 const broker = createBroker(config.RABBITMQ_URL);
 const valkey = new Redis(config.VALKEY_URL, { maxRetriesPerRequest: 1 });
 valkey.on('error', (error) => logger.error({ err: error }, 'valkey failed'));
+const auth = createAuth({
+  jwksUrl: config.JWKS_URL,
+  issuer: config.JWT_ISSUER,
+  staffCookie: config.STAFF_COOKIE,
+  denylist: createSessionDenylist(valkey),
+  identityUrl: config.IDENTITY_URL,
+  clientId: 'payments',
+  clientSecret: config.SERVICE_CLIENT_SECRET,
+});
+const readOrderTotal = createOrderTotalReader({
+  orderingUrl: config.ORDERING_URL,
+  getServiceToken: auth.getServiceToken,
+});
 const relay = createRelay({ pool, broker, onError: (error) => logger.error({ err: error }, 'outbox relay failed') });
 relay.start();
 
@@ -26,13 +40,8 @@ const app = buildApp({
   pool,
   logger,
   broker,
-  payments: createPaymentsService({ pool }),
-  auth: createAuth({
-    jwksUrl: config.JWKS_URL,
-    issuer: config.JWT_ISSUER,
-    staffCookie: config.STAFF_COOKIE,
-    denylist: createSessionDenylist(valkey),
-  }),
+  payments: createPaymentsService({ pool, readOrderTotal }),
+  auth,
   staffCookie: config.STAFF_COOKIE,
   csrfCookie: config.CSRF_COOKIE,
   csrfAllowedOrigins: config.CSRF_ALLOWED_ORIGINS,

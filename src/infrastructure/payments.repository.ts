@@ -60,6 +60,15 @@ export async function readPayment(db: Db, venueId: string, id: string): Promise<
   return toPayment(rows[0] as RowDataPacket);
 }
 
+/** What an order has paid so far. Locks those payments, so two payments of one order are checked one after the other. */
+export async function lockPaidCents(db: Db, venueId: string, orderId: string): Promise<number> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    'SELECT COALESCE(SUM(amount_cents), 0) AS paid FROM payments WHERE venue_id = ? AND order_id = ? FOR UPDATE',
+    [venueId, orderId],
+  );
+  return Number(rows[0]?.['paid']);
+}
+
 /** The payments of one order, oldest first. */
 export async function listOrderPayments(db: Db, venueId: string, orderId: string): Promise<Payment[]> {
   const [rows] = await db.query<RowDataPacket[]>(
