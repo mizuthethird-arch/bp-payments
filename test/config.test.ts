@@ -12,6 +12,9 @@ const base = {
   JWKS_URL: 'http://identity:3000/.well-known/jwks.json',
   JWT_ISSUER: 'https://identity.barpraza.test',
   CSRF_ALLOWED_ORIGINS: 'https://bp.localhost, https://admin.localhost',
+  IDENTITY_URL: 'http://identity:3000',
+  SERVICE_CLIENT_SECRET: 'secret',
+  ORDERING_URL: 'http://ordering:3000',
 };
 
 describe('loadPaymentsConfig', () => {
@@ -19,6 +22,17 @@ describe('loadPaymentsConfig', () => {
     const config = loadPaymentsConfig(base);
     expect(config.CSRF_ALLOWED_ORIGINS).toEqual(['https://bp.localhost', 'https://admin.localhost']);
     expect(config.STAFF_COOKIE).toBe('__Host-bp_s_at');
+  });
+
+  it('reads where identity and ordering are', () => {
+    const config = loadPaymentsConfig(base);
+    expect(config.IDENTITY_URL).toBe('http://identity:3000');
+    expect(config.ORDERING_URL).toBe('http://ordering:3000');
+    expect(config.SERVICE_CLIENT_SECRET).toBe('secret');
+  });
+
+  it.each(['IDENTITY_URL', 'SERVICE_CLIENT_SECRET', 'ORDERING_URL'])('refuses a missing %s', (name) => {
+    expect(() => loadPaymentsConfig({ ...base, [name]: '' })).toThrow();
   });
 
   it('refuses a missing JWKS URL', () => {

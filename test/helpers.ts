@@ -6,7 +6,7 @@ import type { Express } from 'express';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { buildApp } from '../src/app.js';
-import { createPaymentsService } from '../src/application/payments.service.js';
+import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 
 export const ORIGIN = 'https://bp.localhost';
 export const CSRF = 'payments-csrf';
@@ -49,14 +49,17 @@ export async function startIdentity() {
 
 export type Identity = Awaited<ReturnType<typeof startIdentity>>;
 
+/** An ordering stand-in where every order is of this venue and big enough for any payment. */
+export const anyOrder: ReadOrderTotal = () => Promise.resolve({ total_cents: 1_000_000, venue_id: VENUE_ID });
+
 /** The app under test, wired like main.ts. */
-export function testApp(identity: Identity, pool: DbPool): Express {
+export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOrderTotal = anyOrder): Express {
   return buildApp({
     serviceName: 'bp-payments',
     pool,
     logger: createLogger('silent'),
     broker,
-    payments: createPaymentsService({ pool }),
+    payments: createPaymentsService({ pool, readOrderTotal }),
     auth: identity.auth,
     staffCookie: '__Host-bp_s_at',
     csrfCookie: '__Host-bp_csrf',
