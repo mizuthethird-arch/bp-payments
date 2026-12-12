@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { PaymentsService } from '../application/payments.service.js';
 import { MAX_AMOUNT_CENTS } from '../domain/payment.js';
 import { actorOf } from './actor.js';
-import { refuse } from './body.js';
+import { refuse, Refusal } from './body.js';
 import type { Guards } from './guards.js';
 
 const cents = z.number().int().min(1).max(MAX_AMOUNT_CENTS);
@@ -37,6 +37,16 @@ export function registerPaymentRoutes(app: Express, { pool, service, guards }: P
     res.json(await service.ofOrder(actorOf(req, res, guards.staffCookie).venueId, id));
   });
 
+  const record = idempotent(pool, 'payments.record', async (req, tx) => {
+    const body = input.safeParse(req.body);
+    if (!body.success) throw new AppError('validation_error', BODY_MESSAGE);
+    const actor = actorOf(req, req.res as Response, guards.staffCookie);
+    const result = await service.record(tx, actor, String(req.params['id']), body.data);
+    if ('invalid' in result) throw new AppError('validation_error', result.invalid);
+    if ('refused' in result) throw new Refusal(result.refused.status, result.refused.code, result.refused.message);
+    return { status: 201, body: result };
+  });
+
   app.post(
     '/api/v1/orders/:id/payments',
     guards.collector,
@@ -44,13 +54,10 @@ export function registerPaymentRoutes(app: Express, { pool, service, guards }: P
     (req, res, next) => {
       if (orderOf(req, res) !== null) next();
     },
-    idempotent(pool, 'payments.record', async (req, tx) => {
-      const body = input.safeParse(req.body);
-      if (!body.success) throw new AppError('validation_error', BODY_MESSAGE);
-      const actor = actorOf(req, req.res as Response, guards.staffCookie);
-      const result = await service.record(tx, actor, String(req.params['id']), body.data);
-      if ('invalid' in result) throw new AppError('validation_error', result.invalid);
-      return { status: 201, body: result };
-    }),
+    (req, res, next) =>
+      record(req, res, (error?: unknown) => {
+        if (error instanceof Refusal) refuse(res, error.status, error.code, error.message);
+        else next(error);
+      }),
   );
 }

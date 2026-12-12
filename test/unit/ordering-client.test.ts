@@ -66,16 +66,14 @@ describe('createOrderTotalReader', () => {
   });
 
   it('throws when ordering does not answer in time', async () => {
-    const read = readerOf(
-      await start(() => undefined),
-      100,
-    );
+    const read = readerOf(await start(() => undefined), 100);
     await expect(read(ORDER_ID)).rejects.toThrow();
   });
 
   it('throws when ordering is down', async () => {
-    const read = readerOf('http://127.0.0.1:1');
-    await expect(read(ORDER_ID)).rejects.toThrow();
+    const url = await start(send(200, ANSWER));
+    await new Promise((resolve) => server?.close(resolve));
+    await expect(readerOf(url)(ORDER_ID)).rejects.toThrow();
   });
 
   it('throws when no service token can be had', async () => {
