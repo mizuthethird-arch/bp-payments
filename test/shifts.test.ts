@@ -32,7 +32,16 @@ afterAll(async () => {
 
 beforeEach(async () => {
   clock = new Date('2026-06-14T18:00:00Z');
-  for (const table of ['shifts', 'refunds', 'payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys']) {
+  for (const table of [
+    'shifts',
+    'refunds',
+    'payments',
+    'bill_splits',
+    'comps',
+    'order_locks',
+    'outbox',
+    'idempotency_keys',
+  ]) {
     await db.pool.query(`DELETE FROM ${table}`);
   }
 });
@@ -88,7 +97,13 @@ describe('POST /api/v1/shifts', () => {
       opened_by_name: 'Uxía Test',
       float_cents: 10000,
       expected_cash_cents: 10000,
-      totals: { cash_cents: 0, card_terminal_cents: 0, comped_cents: 0, cash_refunded_cents: 0, card_terminal_refunded_cents: 0 },
+      totals: {
+        cash_cents: 0,
+        card_terminal_cents: 0,
+        comped_cents: 0,
+        cash_refunded_cents: 0,
+        card_terminal_refunded_cents: 0,
+      },
       closed_by: null,
       closed_by_name: null,
       closed_at: null,
@@ -178,7 +193,9 @@ describe('POST /api/v1/shifts', () => {
     const statuses = results.map((res) => res.status).sort();
     expect(statuses).toEqual([201, 409, 409, 409, 409, 409, 409, 409]);
     expect(await shiftRows()).toHaveLength(1);
-    expect((await events('audit.entry')).filter((e) => (e['data'] as { action: string }).action === 'shifts.opened')).toHaveLength(1);
+    expect(
+      (await events('audit.entry')).filter((e) => (e['data'] as { action: string }).action === 'shifts.opened'),
+    ).toHaveLength(1);
   });
 
   it('answers the same shift again for the same Idempotency-Key and body', async () => {
@@ -239,7 +256,7 @@ describe('GET /api/v1/shifts/current', () => {
     await refund(card, 100);
     await asStaff(app(), 'post', `/api/v1/orders/${ORDER_ID}/comps`, owner)
       .set('Idempotency-Key', randomUUID())
-      .send({ kind: 'amount', amount_cents: 500, reason: 'Invitación' });
+      .send({ kind: 'amount', amount_cents: 500, reason: 'bar_error' });
     const res = await current();
     expectMatchesOpenApi(res, 'payments', 'getShiftsCurrent');
     expect(res.body.shift).toMatchObject({
@@ -342,7 +359,12 @@ describe('POST /api/v1/shifts/:id/close', () => {
         action: 'shifts.closed',
         entity: 'shift',
         entity_id: id,
-        data: { business_date: '2026-06-14', expected_cash_cents: '12000', counted_cash_cents: '12000', difference_cents: '0' },
+        data: {
+          business_date: '2026-06-14',
+          expected_cash_cents: '12000',
+          counted_cash_cents: '12000',
+          difference_cents: '0',
+        },
       },
     });
   });
@@ -504,9 +526,16 @@ describe('who may manage shifts', () => {
   it('refuses requests without a session with 401', async () => {
     const id = randomUUID();
     expect((await request(app()).get('/api/v1/shifts/current')).status).toBe(401);
-    expect((await request(app()).post('/api/v1/shifts').set('Idempotency-Key', id).send({ float_cents: 1 })).status).toBe(401);
     expect(
-      (await request(app()).post(`/api/v1/shifts/${id}/close`).set('Idempotency-Key', id).send({ counted_cash_cents: 1 })).status,
+      (await request(app()).post('/api/v1/shifts').set('Idempotency-Key', id).send({ float_cents: 1 })).status,
+    ).toBe(401);
+    expect(
+      (
+        await request(app())
+          .post(`/api/v1/shifts/${id}/close`)
+          .set('Idempotency-Key', id)
+          .send({ counted_cash_cents: 1 })
+      ).status,
     ).toBe(401);
   });
 

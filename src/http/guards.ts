@@ -17,6 +17,8 @@ export interface Guards {
   comper: RequestHandler;
   /** A staff session with payments.refund, which only the owner has. A PIN sign-in must be recent. */
   refunder: RequestHandler;
+  /** A staff session with shifts.manage, which the owner and the Encargado have. Answers are never cached. */
+  shifter: RequestHandler;
   csrf: RequestHandler;
   staffCookie: string;
 }
@@ -36,6 +38,7 @@ export function createGuards(deps: GuardDeps): Guards {
     ),
     collector: noStore(deps.auth.requireStaff('payments.collect')),
     comper: noStore(deps.auth.requireStaff('payments.comp')),
+    shifter: noStore(deps.auth.requireStaff('shifts.manage')),
     csrf: requireCsrf({ allowedOrigins: deps.csrfAllowedOrigins, cookieName: deps.csrfCookie }),
     staffCookie: deps.staffCookie,
   };

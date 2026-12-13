@@ -12,6 +12,7 @@ import { buildApp } from './app.js';
 import { createBillService } from './application/bill.service.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { createRefundsService } from './application/refunds.service.js';
+import { createShiftsService } from './application/shifts.service.js';
 import { loadPaymentsConfig } from './config.js';
 import { createOrderTotalReader } from './infrastructure/ordering-client.js';
 
@@ -45,6 +46,7 @@ const app = buildApp({
   payments: createPaymentsService({ pool, readOrderTotal }),
   bills: createBillService({ pool, readOrderTotal }),
   refunds: createRefundsService(),
+  shifts: createShiftsService({ pool, now: () => new Date() }),
   auth,
   staffCookie: config.STAFF_COOKIE,
   csrfCookie: config.CSRF_COOKIE,
