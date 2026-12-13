@@ -4,6 +4,7 @@ export interface PaymentInput {
   method: PaymentMethod;
   amount_cents: number;
   tendered_cents?: number | undefined;
+  split_part_id?: string | undefined;
 }
 
 export interface Charge {

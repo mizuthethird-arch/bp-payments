@@ -8,6 +8,10 @@ Payments service of Bar Praza. In v1 the bar charges at pickup with cash or its 
 | ----------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `POST /api/v1/orders/{id}/payments` | payments.collect + CSRF + `Idempotency-Key` | Records a `cash` or `card_terminal` payment in whole cents. Cash may send `tendered_cents` for the change. |
 | `GET /api/v1/orders/{id}/payments`  | payments.collect                            | The payments of one order, oldest first, with `paid_cents`.                                                |
+| `GET /api/v1/orders/{id}/bill`      | payments.collect                            | Total, paid, comped and due of an order, with its lines, comps and the open split.                         |
+| `POST /api/v1/orders/{id}/split`    | payments.collect + CSRF + `Idempotency-Key` | Splits what is left to pay into parts: `equal`, `amount` or `items`.                                       |
+| `DELETE /api/v1/orders/{id}/split`  | payments.collect + CSRF                     | Cancels the open split while none of its parts is paid.                                                    |
+| `POST /api/v1/orders/{id}/comps`    | payments.comp + CSRF + `Idempotency-Key`    | An invitación or discount: `lines`, `percent` or `amount`, with a reason.                                  |
 
 Every payment writes `payment.succeeded` (ordering marks the order paid from it) and an `audit.entry` through the outbox, in the same transaction. The same `Idempotency-Key` with the same body records the payment once.
 
@@ -20,6 +24,18 @@ Before recording, payments reads the order from ordering (`GET /internal/orders/
 - What the order has paid plus the new amount is above the order total: 422 `validation_error`. Paying exactly what is left is allowed. For cash, `tendered_cents` is only for the change and is not part of the check.
 
 Settings: `ORDERING_URL`, `IDENTITY_URL` and `SERVICE_CLIENT_SECRET_FILE` (Docker secret `service_client_secret_payments`).
+
+## Split bills and comps
+
+Everything is in whole cents and always works on what is left to pay: the order total minus what is paid minus what is comped.
+
+- `equal` divides it between 2 and 12 people. The first part carries the cents left over by the division.
+- `amount` takes 2 to 12 amounts that add up to exactly what is left.
+- `items` takes 2 to 12 groups of lines. Every unit of every line goes to exactly one group, and the order must have no payments or comps yet.
+- A new split replaces the open one while none of its parts is paid. Once a part is paid the split can be neither replaced nor cancelled.
+- A part is paid with `POST /orders/{id}/payments` and `split_part_id`, for exactly the amount of the part. The last paid part settles the split. While a split is open, a payment without `split_part_id` is refused with 409 `split_open`.
+- A comp is refused while a split is open (409 `split_open`). A percent is rounded down, a line can be comped only for the units not comped before, and a comp is never above what is left to pay. It writes `payment.comped` with `settled: true` when nothing is left.
+- Payments, splits and comps of one order take the same row lock (`order_locks`), so parallel requests are checked one after the other.
 
 ## Run the tests (Docker only)
 

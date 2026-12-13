@@ -24,7 +24,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  for (const table of ['payments', 'outbox', 'idempotency_keys']) await db.pool.query(`DELETE FROM ${table}`);
+  for (const table of ['payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys'])
+    await db.pool.query(`DELETE FROM ${table}`);
 });
 
 async function outbox(type: string): Promise<Record<string, unknown>[]> {

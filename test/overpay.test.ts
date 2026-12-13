@@ -24,13 +24,14 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  for (const table of ['payments', 'outbox', 'idempotency_keys']) await db.pool.query(`DELETE FROM ${table}`);
+  for (const table of ['payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys'])
+    await db.pool.query(`DELETE FROM ${table}`);
 });
 
 const orderOf =
   (total_cents: number, venue_id = VENUE_ID): ReadOrderTotal =>
   () =>
-    Promise.resolve({ total_cents, venue_id });
+    Promise.resolve({ total_cents, venue_id, items: [] });
 
 const pay = (readOrderTotal: ReadOrderTotal, orderId: string, body: object, key = randomUUID()) =>
   asStaff(testApp(identity, db.pool, readOrderTotal), 'post', `/api/v1/orders/${orderId}/payments`, collector)

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { OrderTotal } from '../application/order.js';
 
 const TIMEOUT_MS = 2000;
 
@@ -6,12 +7,8 @@ const totalSchema = z.object({
   order_id: z.string(),
   venue_id: z.string().min(1),
   total_cents: z.int().min(0),
+  items: z.array(z.object({ id: z.string(), name: z.string(), qty: z.int().min(1), price_cents: z.int().min(0) })),
 });
-
-export interface OrderTotal {
-  total_cents: number;
-  venue_id: string;
-}
 
 export interface OrderingClientOptions {
   orderingUrl: string;
@@ -20,7 +17,7 @@ export interface OrderingClientOptions {
 }
 
 /**
- * Reads the venue and the total of an order from bp-ordering with an orders.total service token.
+ * Reads the venue, the total and the lines of an order from bp-ordering with an orders.total service token.
  * Gives null when the order is unknown and throws on any other failure.
  */
 export function createOrderTotalReader(
@@ -34,7 +31,7 @@ export function createOrderTotalReader(
     });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`order total request failed: ${String(response.status)}`);
-    const { total_cents, venue_id } = totalSchema.parse(await response.json());
-    return { total_cents, venue_id };
+    const { total_cents, venue_id, items } = totalSchema.parse(await response.json());
+    return { total_cents, venue_id, items };
   };
 }

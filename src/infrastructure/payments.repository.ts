@@ -12,6 +12,7 @@ export interface Payment {
   tendered_cents: number | null;
   change_cents: number;
   status: 'succeeded';
+  split_part_id: string | null;
   taken_by: string;
   taken_by_name: string;
   created_at: string;
@@ -26,6 +27,7 @@ function toPayment(row: RowDataPacket): Payment {
     tendered_cents: row['tendered_cents'] === null ? null : Number(row['tendered_cents']),
     change_cents: Number(row['change_cents']),
     status: 'succeeded',
+    split_part_id: row['split_part_id'] === null ? null : String(row['split_part_id']),
     taken_by: String(row['taken_by']),
     taken_by_name: String(row['taken_by_name']),
     created_at: (row['created_at'] as Date).toISOString(),
@@ -34,12 +36,20 @@ function toPayment(row: RowDataPacket): Payment {
 
 export async function insertPayment(
   db: Db,
-  row: { id: string; venueId: string; orderId: string; charge: Charge; takenBy: string; takenByName: string },
+  row: {
+    id: string;
+    venueId: string;
+    orderId: string;
+    charge: Charge;
+    splitPartId: string | null;
+    takenBy: string;
+    takenByName: string;
+  },
 ): Promise<void> {
   const { charge } = row;
   await db.query(
-    `INSERT INTO payments (id, venue_id, order_id, method, amount_cents, tendered_cents, change_cents, taken_by, taken_by_name)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO payments (id, venue_id, order_id, method, amount_cents, tendered_cents, change_cents, split_part_id, taken_by, taken_by_name)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       row.id,
       row.venueId,
@@ -48,6 +58,7 @@ export async function insertPayment(
       charge.amount_cents,
       charge.tendered_cents,
       charge.change_cents,
+      row.splitPartId,
       row.takenBy,
       row.takenByName,
     ],
