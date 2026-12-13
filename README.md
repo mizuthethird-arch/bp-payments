@@ -15,6 +15,10 @@ Payments service of Bar Praza. In v1 the bar charges at pickup with cash or its 
 
 Every payment writes `payment.succeeded` (ordering marks the order paid from it) and an `audit.entry` through the outbox, in the same transaction. The same `Idempotency-Key` with the same body records the payment once.
 
+## Open shift
+
+A payment needs an open shift of the venue: without one, `POST /orders/{id}/payments` answers 409 `no_open_shift` and records nothing. Recording a payment holds a shared lock on the open shift row, so closing the shift waits for the payments in flight and its totals never miss one.
+
 ## Overpay check
 
 Before recording, payments reads the order from ordering (`GET /internal/orders/{id}/total`, service token with scope `orders.total`, 2 s timeout). The rules:

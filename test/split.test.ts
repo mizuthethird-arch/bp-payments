@@ -4,7 +4,18 @@ import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ReadOrderTotal } from '../src/application/payments.service.js';
-import { asStaff, ORDER_ID, PAN, PULPO, startIdentity, tableOrder, testApp, VINO, type Identity } from './helpers.js';
+import {
+  asStaff,
+  ORDER_ID,
+  PAN,
+  PULPO,
+  openTestShift,
+  startIdentity,
+  tableOrder,
+  testApp,
+  VINO,
+  type Identity,
+} from './helpers.js';
 
 let mysql: MysqlHandle;
 let db: TestDatabase;
@@ -28,6 +39,7 @@ beforeEach(async () => {
   for (const table of ['payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys']) {
     await db.pool.query(`DELETE FROM ${table}`);
   }
+  await openTestShift(db.pool);
 });
 
 const app = (read: ReadOrderTotal = tableOrder) => testApp(identity, db.pool, read);
@@ -376,8 +388,14 @@ describe('DELETE /api/v1/orders/:id/split', () => {
 describe('another venue', () => {
   it('cannot read or pay a split of this venue', async () => {
     const made = await split({ mode: 'equal', people: 2 });
+    const otherVenue = randomUUID();
+    await db.pool.query(
+      `INSERT INTO shifts (id, venue_id, business_date, opened_by, opened_by_name, float_cents)
+       VALUES (UUID(), ?, CURDATE(), UUID(), 'Otra', 0)`,
+      [otherVenue],
+    );
     const other = await identity.sign(['payments.collect'], {
-      venue_id: randomUUID(),
+      venue_id: otherVenue,
       stf: randomUUID(),
       name: 'Otra',
     });

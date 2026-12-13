@@ -10,6 +10,7 @@ import {
   readPayment,
   type Payment,
 } from '../infrastructure/payments.repository.js';
+import { lockOpenShift } from '../infrastructure/shifts.repository.js';
 import { audit, outboxOf, type Actor } from './actor.js';
 import { readOrder, refused, type ReadOrderTotal, type Refused } from './order.js';
 
@@ -35,13 +36,16 @@ export interface PaymentsService {
 /**
  * Payments taken at pickup with cash or the bar's card terminal (amount typed by hand). Each one is stored,
  * audited and announced as payment.succeeded in the same transaction, so ordering learns it was paid.
- * With an open split, a payment pays exactly one part of it. Paid plus comped never goes above the order total.
+ * A payment needs an open shift. With an open split, a payment pays exactly one part of it. Paid plus comped never goes above the order total.
  */
 export function createPaymentsService(deps: { pool: DbPool; readOrderTotal: ReadOrderTotal }): PaymentsService {
   return {
     async record(tx, actor, orderId, input) {
       const charge = toCharge(input);
       if ('invalid' in charge) return charge;
+      if (!(await lockOpenShift(tx, actor.venueId))) {
+        return refused(409, 'no_open_shift', 'Open a shift before taking payments');
+      }
       const order = await readOrder(deps.readOrderTotal, actor.venueId, orderId);
       if ('refused' in order) return order;
       await lockOrder(tx, actor.venueId, orderId);

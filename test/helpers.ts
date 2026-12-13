@@ -96,3 +96,13 @@ export const PAN = { id: '44444444-4444-4444-8444-444444444443', name: 'Pan de C
 /** An ordering stand-in with one order of this venue: pulpo, two albariños and bread, 27,50 euros. */
 export const tableOrder: ReadOrderTotal = (orderId) =>
   Promise.resolve(orderId === ORDER_ID ? { total_cents: 2750, venue_id: VENUE_ID, items: [PULPO, VINO, PAN] } : null);
+
+/** Leaves the venue with one open shift and nothing else, so payments can be taken. */
+export async function openTestShift(pool: DbPool): Promise<void> {
+  await pool.query('DELETE FROM shifts');
+  await pool.query(
+    `INSERT INTO shifts (id, venue_id, business_date, opened_by, opened_by_name, float_cents)
+     VALUES (UUID(), ?, CURDATE(), ?, 'Uxía Test', 0)`,
+    [VENUE_ID, STAFF_ID],
+  );
+}
