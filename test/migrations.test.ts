@@ -64,9 +64,31 @@ describe('migrations', () => {
     ]);
   });
 
+  it('gives shifts the columns that opening and closing a shift read and write, one shift per business day', async () => {
+    const [rows] = await db.pool.query<RowDataPacket[]>('SHOW COLUMNS FROM shifts');
+    expect(rows.map((row) => String(row['Field']))).toEqual([
+      'id',
+      'venue_id',
+      'business_date',
+      'opened_by',
+      'opened_by_name',
+      'opened_at',
+      'float_cents',
+      'closed_by',
+      'closed_by_name',
+      'closed_at',
+      'counted_cash_cents',
+      'expected_cash_cents',
+      'difference_cents',
+      'note',
+    ]);
+    const [indexes] = await db.pool.query<RowDataPacket[]>('SHOW INDEX FROM shifts WHERE Non_unique = 0');
+    expect(indexes.map((row) => String(row['Key_name']))).toEqual(expect.arrayContaining(['uq_shifts_day']));
+  });
+
   it('gives the same schema after up, down and up', async () => {
     const first = await schema();
-    await migrateDown(db.pool, 5, 'migrations');
+    await migrateDown(db.pool, 6, 'migrations');
     expect(await schema()).toEqual([]);
     await runMigrations(db.pool, 'migrations');
     expect(await schema()).toEqual(first);

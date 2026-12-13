@@ -9,6 +9,7 @@ import { buildApp } from '../src/app.js';
 import { createBillService } from '../src/application/bill.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 import { createRefundsService } from '../src/application/refunds.service.js';
+import { createShiftsService } from '../src/application/shifts.service.js';
 
 export const ORIGIN = 'https://bp.localhost';
 export const CSRF = 'payments-csrf';
@@ -56,7 +57,12 @@ export const anyOrder: ReadOrderTotal = () =>
   Promise.resolve({ total_cents: 1_000_000, venue_id: VENUE_ID, items: [] });
 
 /** The app under test, wired like main.ts. */
-export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOrderTotal = anyOrder): Express {
+export function testApp(
+  identity: Identity,
+  pool: DbPool,
+  readOrderTotal: ReadOrderTotal = anyOrder,
+  now: () => Date = () => new Date(),
+): Express {
   return buildApp({
     serviceName: 'bp-payments',
     pool,
@@ -65,6 +71,7 @@ export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOr
     payments: createPaymentsService({ pool, readOrderTotal }),
     bills: createBillService({ pool, readOrderTotal }),
     refunds: createRefundsService(),
+    shifts: createShiftsService({ pool, now }),
     auth: identity.auth,
     staffCookie: '__Host-bp_s_at',
     csrfCookie: '__Host-bp_csrf',
