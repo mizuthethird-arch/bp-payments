@@ -3,9 +3,11 @@ import type { Express } from 'express';
 import type { Logger } from 'pino';
 import type { BillService } from './application/bill.service.js';
 import type { PaymentsService } from './application/payments.service.js';
+import type { RefundsService } from './application/refunds.service.js';
 import { registerBillRoutes } from './http/bill.js';
 import { createGuards, type GuardDeps } from './http/guards.js';
 import { registerPaymentRoutes } from './http/payments.js';
+import { registerRefundRoutes } from './http/refunds.js';
 
 export interface AppDeps extends GuardDeps {
   serviceName: string;
@@ -14,9 +16,10 @@ export interface AppDeps extends GuardDeps {
   broker: Broker;
   payments: PaymentsService;
   bills: BillService;
+  refunds: RefundsService;
 }
 
-/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ) the payment routes and the bill, split and comp routes. */
+/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes and the refund route. */
 export function buildApp(deps: AppDeps): Express {
   return createService({
     serviceName: deps.serviceName,
@@ -27,6 +30,7 @@ export function buildApp(deps: AppDeps): Express {
       const guards = createGuards(deps);
       registerPaymentRoutes(app, { pool: deps.pool, service: deps.payments, guards });
       registerBillRoutes(app, { pool: deps.pool, service: deps.bills, guards });
+      registerRefundRoutes(app, { pool: deps.pool, service: deps.refunds, guards });
     },
   });
 }

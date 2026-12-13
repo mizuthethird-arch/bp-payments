@@ -1,6 +1,7 @@
 import type { createAuth } from '@barpraza/service-kit';
 import type { RequestHandler } from 'express';
 import { requireCsrf } from './csrf.js';
+import { requireRecentSignIn } from './recent-sign-in.js';
 
 export interface GuardDeps {
   auth: Pick<ReturnType<typeof createAuth>, 'requireStaff'>;
@@ -14,6 +15,8 @@ export interface Guards {
   collector: RequestHandler;
   /** A staff session with payments.comp, which only the owner has by default. */
   comper: RequestHandler;
+  /** A staff session with payments.refund, which only the owner has. A PIN sign-in must be recent. */
+  refunder: RequestHandler;
   csrf: RequestHandler;
   staffCookie: string;
 }
@@ -25,7 +28,12 @@ export function createGuards(deps: GuardDeps): Guards {
       res.setHeader('Cache-Control', 'no-store');
       return guard(req, res, next);
     };
+  const recent = requireRecentSignIn(deps.staffCookie);
+  const refunder = deps.auth.requireStaff('payments.refund');
   return {
+    refunder: noStore((req, res, next) =>
+      refunder(req, res, (error?: unknown) => (error ? next(error) : recent(req, res, next))),
+    ),
     collector: noStore(deps.auth.requireStaff('payments.collect')),
     comper: noStore(deps.auth.requireStaff('payments.comp')),
     csrf: requireCsrf({ allowedOrigins: deps.csrfAllowedOrigins, cookieName: deps.csrfCookie }),

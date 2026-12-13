@@ -18,6 +18,7 @@ export type { ReadOrderTotal, Refused } from './order.js';
 export interface OrderPayments {
   order_id: string;
   paid_cents: number;
+  refunded_cents: number;
   items: Payment[];
 }
 
@@ -95,7 +96,8 @@ export function createPaymentsService(deps: { pool: DbPool; readOrderTotal: Read
     async ofOrder(venueId, orderId) {
       const items = await listOrderPayments(deps.pool, venueId, orderId);
       const paid = items.reduce((sum, payment) => sum + payment.amount_cents, 0);
-      return { order_id: orderId, paid_cents: paid, items };
+      const refunded = items.reduce((sum, payment) => sum + payment.refunded_cents, 0);
+      return { order_id: orderId, paid_cents: paid, refunded_cents: refunded, items };
     },
   };
 }

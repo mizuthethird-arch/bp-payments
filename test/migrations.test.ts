@@ -48,9 +48,25 @@ describe('migrations', () => {
     expect(rows.map((row) => String(row['Field']))).toEqual(['key', 'scope', 'request_hash', 'response', 'expires_at']);
   });
 
+  it('gives refunds the columns that a refund reads and writes', async () => {
+    const [rows] = await db.pool.query<RowDataPacket[]>('SHOW COLUMNS FROM refunds');
+    expect(rows.map((row) => String(row['Field']))).toEqual([
+      'id',
+      'venue_id',
+      'payment_id',
+      'order_id',
+      'method',
+      'amount_cents',
+      'reason',
+      'refunded_by',
+      'refunded_by_name',
+      'created_at',
+    ]);
+  });
+
   it('gives the same schema after up, down and up', async () => {
     const first = await schema();
-    await migrateDown(db.pool, 4, 'migrations');
+    await migrateDown(db.pool, 5, 'migrations');
     expect(await schema()).toEqual([]);
     await runMigrations(db.pool, 'migrations');
     expect(await schema()).toEqual(first);

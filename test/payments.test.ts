@@ -192,7 +192,7 @@ describe('GET /api/v1/orders/:id/payments', () => {
   it('gives an empty list for an order without payments', async () => {
     const orderId = randomUUID();
     const res = await asStaff(testApp(identity, db.pool), 'get', `/api/v1/orders/${orderId}/payments`, collector);
-    expect(res.body).toEqual({ order_id: orderId, paid_cents: 0, items: [] });
+    expect(res.body).toEqual({ order_id: orderId, paid_cents: 0, refunded_cents: 0, items: [] });
   });
 
   it('never shows the payments of another venue', async () => {
