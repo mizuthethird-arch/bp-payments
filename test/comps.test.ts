@@ -9,6 +9,7 @@ import {
   ORDER_ID,
   PAN,
   PULPO,
+  openTestShift,
   startIdentity,
   STAFF_ID,
   tableOrder,
@@ -41,6 +42,7 @@ beforeEach(async () => {
   for (const table of ['payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys']) {
     await db.pool.query(`DELETE FROM ${table}`);
   }
+  await openTestShift(db.pool);
 });
 
 const app = (read: ReadOrderTotal = tableOrder) => testApp(identity, db.pool, read);

@@ -4,7 +4,18 @@ import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ReadOrderTotal } from '../src/application/payments.service.js';
-import { asStaff, ORDER_ID, PAN, PULPO, startIdentity, tableOrder, testApp, VINO, type Identity } from './helpers.js';
+import {
+  asStaff,
+  ORDER_ID,
+  PAN,
+  PULPO,
+  openTestShift,
+  startIdentity,
+  tableOrder,
+  testApp,
+  VINO,
+  type Identity,
+} from './helpers.js';
 
 let mysql: MysqlHandle;
 let db: TestDatabase;
@@ -28,6 +39,7 @@ beforeEach(async () => {
   for (const table of ['payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys']) {
     await db.pool.query(`DELETE FROM ${table}`);
   }
+  await openTestShift(db.pool);
 });
 
 const app = (read: ReadOrderTotal = tableOrder) => testApp(identity, db.pool, read);

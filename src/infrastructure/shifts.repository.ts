@@ -93,6 +93,15 @@ export async function readCurrentShift(db: Db, venueId: string, day: string): Pr
   return rows[0] === undefined ? null : toShift(rows[0]);
 }
 
+/** Whether the venue has an open shift. Shares its row lock until the transaction ends, so closing the shift waits for payments being recorded. */
+export async function lockOpenShift(tx: PoolConnection, venueId: string): Promise<boolean> {
+  const [rows] = await tx.query<RowDataPacket[]>(
+    'SELECT id FROM shifts WHERE venue_id = ? AND closed_at IS NULL LIMIT 1 FOR SHARE',
+    [venueId],
+  );
+  return rows.length > 0;
+}
+
 /** Whether a shift is still open or the business date already had its shift. */
 export async function hasBlockingShift(db: Db, venueId: string, day: string): Promise<boolean> {
   const [rows] = await db.query<RowDataPacket[]>(

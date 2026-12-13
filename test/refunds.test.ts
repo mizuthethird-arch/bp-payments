@@ -3,7 +3,16 @@ import { expectMatchesOpenApi, startMysql, type MysqlHandle, type TestDatabase }
 import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { asStaff, ORDER_ID, startIdentity, STAFF_ID, testApp, VENUE_ID, type Identity } from './helpers.js';
+import {
+  asStaff,
+  ORDER_ID,
+  openTestShift,
+  startIdentity,
+  STAFF_ID,
+  testApp,
+  VENUE_ID,
+  type Identity,
+} from './helpers.js';
 
 let mysql: MysqlHandle;
 let db: TestDatabase;
@@ -31,6 +40,7 @@ beforeEach(async () => {
   for (const table of ['refunds', 'payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys']) {
     await db.pool.query(`DELETE FROM ${table}`);
   }
+  await openTestShift(db.pool);
 });
 
 const app = () => testApp(identity, db.pool);

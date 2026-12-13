@@ -3,7 +3,16 @@ import { expectMatchesOpenApi, startMysql, type MysqlHandle, type TestDatabase }
 import type { RowDataPacket } from 'mysql2';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { asStaff, ORIGIN, STAFF_ID, startIdentity, testApp, VENUE_ID, type Identity } from './helpers.js';
+import {
+  asStaff,
+  ORIGIN,
+  STAFF_ID,
+  openTestShift,
+  startIdentity,
+  testApp,
+  VENUE_ID,
+  type Identity,
+} from './helpers.js';
 
 let mysql: MysqlHandle;
 let db: TestDatabase;
@@ -26,6 +35,7 @@ afterAll(async () => {
 beforeEach(async () => {
   for (const table of ['payments', 'bill_splits', 'comps', 'order_locks', 'outbox', 'idempotency_keys'])
     await db.pool.query(`DELETE FROM ${table}`);
+  await openTestShift(db.pool);
 });
 
 async function outbox(type: string): Promise<Record<string, unknown>[]> {
@@ -66,6 +76,30 @@ describe('POST /api/v1/orders/:id/payments', () => {
     });
     const [entry] = await outbox('audit.entry');
     expect(entry).toMatchObject({ data: { action: 'payments.recorded', entity_id: res.body.id } });
+  });
+
+  it('refuses a payment with 409 no_open_shift when no shift is open and records nothing', async () => {
+    await db.pool.query('DELETE FROM shifts');
+    const res = await pay(randomUUID(), { method: 'cash', amount_cents: 500 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('no_open_shift');
+    expect(await outbox('payment.succeeded')).toHaveLength(0);
+    const [rows] = await db.pool.query<RowDataPacket[]>('SELECT id FROM payments');
+    expect(rows).toHaveLength(0);
+  });
+
+  it('refuses a payment once the open shift is closed', async () => {
+    await db.pool.query('UPDATE shifts SET closed_at = CURRENT_TIMESTAMP(3)');
+    const res = await pay(randomUUID(), { method: 'card_terminal', amount_cents: 500 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('no_open_shift');
+  });
+
+  it('ignores the open shift of another venue', async () => {
+    await db.pool.query('UPDATE shifts SET venue_id = UUID()');
+    const res = await pay(randomUUID(), { method: 'cash', amount_cents: 500 });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('no_open_shift');
   });
 
   it('records a card-terminal payment for the exact amount', async () => {

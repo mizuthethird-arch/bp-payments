@@ -59,10 +59,13 @@ async function openShift(float = 10000): Promise<string> {
   return res.body.id as string;
 }
 
-async function pay(amount: number, method: 'cash' | 'card_terminal' = 'cash'): Promise<string> {
-  const res = await asStaff(app(), 'post', `/api/v1/orders/${ORDER_ID}/payments`, manager)
+const payRequest = (amount: number, method: 'cash' | 'card_terminal' = 'cash') =>
+  asStaff(app(), 'post', `/api/v1/orders/${ORDER_ID}/payments`, manager)
     .set('Idempotency-Key', randomUUID())
     .send({ method, amount_cents: amount });
+
+async function pay(amount: number, method: 'cash' | 'card_terminal' = 'cash'): Promise<string> {
+  const res = await payRequest(amount, method);
   expect(res.status).toBe(201);
   return res.body.id as string;
 }
@@ -274,17 +277,17 @@ describe('GET /api/v1/shifts/current', () => {
   });
 
   it('does not count what was recorded before the shift opened', async () => {
+    await openShift(10000);
     const before = await pay(900);
     await db.pool.query('UPDATE payments SET created_at = created_at - INTERVAL 1 HOUR WHERE id = ?', [before]);
-    await openShift(10000);
     await pay(100);
     expect((await current()).body.shift.totals.cash_cents).toBe(100);
   });
 
   it('counts a refund taken during the shift of a payment taken before it', async () => {
+    await openShift(10000);
     const before = await pay(900);
     await db.pool.query('UPDATE payments SET created_at = created_at - INTERVAL 1 HOUR WHERE id = ?', [before]);
-    await openShift(10000);
     await refund(before, 400);
     expect((await current()).body.shift).toMatchObject({
       expected_cash_cents: 9600,
@@ -292,8 +295,10 @@ describe('GET /api/v1/shifts/current', () => {
     });
   });
 
-  it('still takes payments while no shift is open', async () => {
-    await pay(500);
+  it('refuses payments while no shift is open', async () => {
+    const res = await payRequest(500);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('no_open_shift');
     expect((await current()).body).toEqual({ shift: null });
   });
 
@@ -413,11 +418,12 @@ describe('POST /api/v1/shifts/:id/close', () => {
     expect((await close(id, { counted_cash_cents: 9000, note: 'Retirada para el banco' })).status).toBe(200);
   });
 
-  it('does not count what was recorded after the shift closed', async () => {
+  it('refuses payments after the shift closed and keeps its totals', async () => {
     const id = await openShift(10000);
     await close(id, { counted_cash_cents: 10000 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    await pay(700);
+    const refusal = await payRequest(700);
+    expect(refusal.status).toBe(409);
+    expect(refusal.body.error.code).toBe('no_open_shift');
     const res = await current();
     expect(res.body.shift).toMatchObject({ id, expected_cash_cents: 10000, totals: { cash_cents: 0 } });
   });
