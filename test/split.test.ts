@@ -388,8 +388,14 @@ describe('DELETE /api/v1/orders/:id/split', () => {
 describe('another venue', () => {
   it('cannot read or pay a split of this venue', async () => {
     const made = await split({ mode: 'equal', people: 2 });
+    const otherVenue = randomUUID();
+    await db.pool.query(
+      `INSERT INTO shifts (id, venue_id, business_date, opened_by, opened_by_name, float_cents)
+       VALUES (UUID(), ?, CURDATE(), UUID(), 'Otra', 0)`,
+      [otherVenue],
+    );
     const other = await identity.sign(['payments.collect'], {
-      venue_id: randomUUID(),
+      venue_id: otherVenue,
       stf: randomUUID(),
       name: 'Otra',
     });
