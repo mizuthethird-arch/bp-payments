@@ -9,6 +9,7 @@ import {
 } from '@barpraza/service-kit';
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
+import { createBillService } from './application/bill.service.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { loadPaymentsConfig } from './config.js';
 import { createOrderTotalReader } from './infrastructure/ordering-client.js';
@@ -41,6 +42,7 @@ const app = buildApp({
   logger,
   broker,
   payments: createPaymentsService({ pool, readOrderTotal }),
+  bills: createBillService({ pool, readOrderTotal }),
   auth,
   staffCookie: config.STAFF_COOKIE,
   csrfCookie: config.CSRF_COOKIE,

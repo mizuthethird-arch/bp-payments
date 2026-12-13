@@ -12,17 +12,22 @@ export interface GuardDeps {
 export interface Guards {
   /** A staff session with payments.collect. Answers are never cached. */
   collector: RequestHandler;
+  /** A staff session with payments.comp, which only the owner has by default. */
+  comper: RequestHandler;
   csrf: RequestHandler;
   staffCookie: string;
 }
 
 export function createGuards(deps: GuardDeps): Guards {
-  const guard = deps.auth.requireStaff('payments.collect');
-  return {
-    collector: (req, res, next) => {
+  const noStore =
+    (guard: RequestHandler): RequestHandler =>
+    (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');
       return guard(req, res, next);
-    },
+    };
+  return {
+    collector: noStore(deps.auth.requireStaff('payments.collect')),
+    comper: noStore(deps.auth.requireStaff('payments.comp')),
     csrf: requireCsrf({ allowedOrigins: deps.csrfAllowedOrigins, cookieName: deps.csrfCookie }),
     staffCookie: deps.staffCookie,
   };

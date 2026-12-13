@@ -12,9 +12,10 @@ const input = z.strictObject({
   method: z.enum(['cash', 'card_terminal']),
   amount_cents: cents,
   tendered_cents: cents.optional(),
+  split_part_id: z.uuid().optional(),
 });
 const orderId = z.uuid();
-const BODY_MESSAGE = `method is cash or card_terminal, amount_cents and tendered_cents are whole cents from 1 to ${String(MAX_AMOUNT_CENTS)}`;
+const BODY_MESSAGE = `method is cash or card_terminal, amount_cents and tendered_cents are whole cents from 1 to ${String(MAX_AMOUNT_CENTS)}, split_part_id is the id of a split part`;
 
 export interface PaymentRouteDeps {
   pool: DbPool;

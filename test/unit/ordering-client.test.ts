@@ -4,7 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createOrderTotalReader } from '../../src/infrastructure/ordering-client.js';
 
 const ORDER_ID = '9f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f';
-const ANSWER = { order_id: ORDER_ID, venue_id: '11111111-1111-4111-8111-111111111111', total_cents: 1850 };
+const LINES = [{ id: '5b0c2f4e-1111-4222-8333-444455556666', name: 'Pulpo', qty: 1, price_cents: 1850 }];
+const ANSWER = {
+  order_id: ORDER_ID,
+  venue_id: '11111111-1111-4111-8111-111111111111',
+  total_cents: 1850,
+  items: LINES,
+};
 let server: Server | undefined;
 let seen: IncomingMessage | undefined;
 
@@ -38,7 +44,7 @@ afterEach(async () => {
 describe('createOrderTotalReader', () => {
   it('reads the total and the venue with an orders.total service token', async () => {
     const read = readerOf(await start(send(200, ANSWER)));
-    expect(await read(ORDER_ID)).toEqual({ total_cents: 1850, venue_id: ANSWER.venue_id });
+    expect(await read(ORDER_ID)).toEqual({ total_cents: 1850, venue_id: ANSWER.venue_id, items: LINES });
     expect(getServiceToken).toHaveBeenCalledWith('orders.total');
     expect(seen?.url).toBe(`/internal/orders/${ORDER_ID}/total`);
     expect(seen?.headers.authorization).toBe('Bearer service-token');
@@ -56,6 +62,8 @@ describe('createOrderTotalReader', () => {
 
   it.each([
     ['a missing total', { order_id: ORDER_ID, venue_id: ANSWER.venue_id }],
+    ['no lines', { order_id: ORDER_ID, venue_id: ANSWER.venue_id, total_cents: 1850 }],
+    ['a line without a price', { ...ANSWER, items: [{ id: 'x', name: 'Pulpo', qty: 1 }] }],
     ['a negative total', { ...ANSWER, total_cents: -1 }],
     ['a total with decimals', { ...ANSWER, total_cents: 10.5 }],
     ['a venue that is not text', { ...ANSWER, venue_id: 7 }],

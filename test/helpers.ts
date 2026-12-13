@@ -6,6 +6,7 @@ import type { Express } from 'express';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { buildApp } from '../src/app.js';
+import { createBillService } from '../src/application/bill.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 
 export const ORIGIN = 'https://bp.localhost';
@@ -50,7 +51,8 @@ export async function startIdentity() {
 export type Identity = Awaited<ReturnType<typeof startIdentity>>;
 
 /** An ordering stand-in where every order is of this venue and big enough for any payment. */
-export const anyOrder: ReadOrderTotal = () => Promise.resolve({ total_cents: 1_000_000, venue_id: VENUE_ID });
+export const anyOrder: ReadOrderTotal = () =>
+  Promise.resolve({ total_cents: 1_000_000, venue_id: VENUE_ID, items: [] });
 
 /** The app under test, wired like main.ts. */
 export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOrderTotal = anyOrder): Express {
@@ -60,6 +62,7 @@ export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOr
     logger: createLogger('silent'),
     broker,
     payments: createPaymentsService({ pool, readOrderTotal }),
+    bills: createBillService({ pool, readOrderTotal }),
     auth: identity.auth,
     staffCookie: '__Host-bp_s_at',
     csrfCookie: '__Host-bp_csrf',
@@ -68,10 +71,19 @@ export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOr
 }
 
 /** A request with a staff session and a valid CSRF pair. */
-export function asStaff(app: Express, method: 'get' | 'post', path: string, token: string) {
+export function asStaff(app: Express, method: 'get' | 'post' | 'delete', path: string, token: string) {
   const agent = request(app);
   return agent[method](path)
     .set('Origin', ORIGIN)
     .set('X-CSRF-Token', CSRF)
     .set('Cookie', `__Host-bp_s_at=${token}; __Host-bp_csrf=${CSRF}`);
 }
+
+export const ORDER_ID = '33333333-3333-4333-8333-333333333333';
+export const PULPO = { id: '44444444-4444-4444-8444-444444444441', name: 'Pulpo á feira', qty: 1, price_cents: 1900 };
+export const VINO = { id: '44444444-4444-4444-8444-444444444442', name: 'Albariño copa', qty: 2, price_cents: 350 };
+export const PAN = { id: '44444444-4444-4444-8444-444444444443', name: 'Pan de Cea', qty: 1, price_cents: 150 };
+
+/** An ordering stand-in with one order of this venue: pulpo, two albariños and bread, 27,50 euros. */
+export const tableOrder: ReadOrderTotal = (orderId) =>
+  Promise.resolve(orderId === ORDER_ID ? { total_cents: 2750, venue_id: VENUE_ID, items: [PULPO, VINO, PAN] } : null);
