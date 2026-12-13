@@ -12,6 +12,7 @@ export interface Payment {
   tendered_cents: number | null;
   change_cents: number;
   status: 'succeeded';
+  refunded_cents: number;
   split_part_id: string | null;
   taken_by: string;
   taken_by_name: string;
@@ -27,12 +28,15 @@ function toPayment(row: RowDataPacket): Payment {
     tendered_cents: row['tendered_cents'] === null ? null : Number(row['tendered_cents']),
     change_cents: Number(row['change_cents']),
     status: 'succeeded',
+    refunded_cents: Number(row['refunded_cents']),
     split_part_id: row['split_part_id'] === null ? null : String(row['split_part_id']),
     taken_by: String(row['taken_by']),
     taken_by_name: String(row['taken_by_name']),
     created_at: (row['created_at'] as Date).toISOString(),
   };
 }
+
+const WITH_REFUNDED = `SELECT p.*, COALESCE((SELECT SUM(r.amount_cents) FROM refunds r WHERE r.payment_id = p.id), 0) AS refunded_cents FROM payments p`;
 
 export async function insertPayment(
   db: Db,
@@ -67,7 +71,7 @@ export async function insertPayment(
 
 /** A payment just written on the same transaction. */
 export async function readPayment(db: Db, venueId: string, id: string): Promise<Payment> {
-  const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM payments WHERE venue_id = ? AND id = ?', [venueId, id]);
+  const [rows] = await db.query<RowDataPacket[]>(`${WITH_REFUNDED} WHERE p.venue_id = ? AND p.id = ?`, [venueId, id]);
   return toPayment(rows[0] as RowDataPacket);
 }
 
@@ -83,7 +87,7 @@ export async function lockPaidCents(db: Db, venueId: string, orderId: string): P
 /** The payments of one order, oldest first. */
 export async function listOrderPayments(db: Db, venueId: string, orderId: string): Promise<Payment[]> {
   const [rows] = await db.query<RowDataPacket[]>(
-    'SELECT * FROM payments WHERE venue_id = ? AND order_id = ? ORDER BY created_at ASC, id ASC',
+    `${WITH_REFUNDED} WHERE p.venue_id = ? AND p.order_id = ? ORDER BY p.created_at ASC, p.id ASC`,
     [venueId, orderId],
   );
   return rows.map(toPayment);

@@ -8,6 +8,7 @@ import request from 'supertest';
 import { buildApp } from '../src/app.js';
 import { createBillService } from '../src/application/bill.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
+import { createRefundsService } from '../src/application/refunds.service.js';
 
 export const ORIGIN = 'https://bp.localhost';
 export const CSRF = 'payments-csrf';
@@ -63,6 +64,7 @@ export function testApp(identity: Identity, pool: DbPool, readOrderTotal: ReadOr
     broker,
     payments: createPaymentsService({ pool, readOrderTotal }),
     bills: createBillService({ pool, readOrderTotal }),
+    refunds: createRefundsService(),
     auth: identity.auth,
     staffCookie: '__Host-bp_s_at',
     csrfCookie: '__Host-bp_csrf',
