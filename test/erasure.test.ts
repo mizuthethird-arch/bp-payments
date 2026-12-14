@@ -46,12 +46,10 @@ async function split(orderId: string, labels: (string | null)[]): Promise<void> 
     [id, VENUE, orderId, randomUUID()],
   );
   for (const [position, label] of labels.entries()) {
-    await db.pool.query('INSERT INTO bill_split_parts (id, split_id, position, label, amount_cents) VALUES (?, ?, ?, ?, 1000)', [
-      randomUUID(),
-      id,
-      position + 1,
-      label,
-    ]);
+    await db.pool.query(
+      'INSERT INTO bill_split_parts (id, split_id, position, label, amount_cents) VALUES (?, ?, ?, ?, 1000)',
+      [randomUUID(), id, position + 1, label],
+    );
   }
 }
 
@@ -112,7 +110,9 @@ describe('customer.erasure_requested', () => {
     const relay = createRelay({ pool: db.pool, broker, onError });
     relay.start();
     await vi.waitFor(async () => expect((await labels())[0]?.['label']).toBeNull(), { timeout: 10_000 });
-    await vi.waitFor(async () => expect(await replies()).toContainEqual({ request_id: 'req-3', service: 'payments' }), { timeout: 10_000 });
+    await vi.waitFor(async () => expect(await replies()).toContainEqual({ request_id: 'req-3', service: 'payments' }), {
+      timeout: 10_000,
+    });
     expect(onError).not.toHaveBeenCalled();
     await relay.stop();
     await consumer.stop();
