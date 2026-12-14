@@ -12,7 +12,7 @@ import {
 } from '../infrastructure/payments.repository.js';
 import { lockOpenShift } from '../infrastructure/shifts.repository.js';
 import { audit, outboxOf, type Actor } from './actor.js';
-import { readOrder, refused, type ReadOrderTotal, type Refused } from './order.js';
+import { readChargeableOrder, refused, type ReadOrderTotal, type Refused } from './order.js';
 
 export type { ReadOrderTotal, Refused } from './order.js';
 
@@ -46,7 +46,7 @@ export function createPaymentsService(deps: { pool: DbPool; readOrderTotal: Read
       if (!(await lockOpenShift(tx, actor.venueId))) {
         return refused(409, 'no_open_shift', 'Open a shift before taking payments');
       }
-      const order = await readOrder(deps.readOrderTotal, actor.venueId, orderId);
+      const order = await readChargeableOrder(deps.readOrderTotal, actor.venueId, orderId);
       if ('refused' in order) return order;
       await lockOrder(tx, actor.venueId, orderId);
       const paid = await lockPaidCents(tx, actor.venueId, orderId);

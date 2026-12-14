@@ -225,7 +225,8 @@ describe('POST /api/v1/orders/:id/split', () => {
   });
 
   it('answers 404 for an order of another venue', async () => {
-    const elsewhere: ReadOrderTotal = () => Promise.resolve({ total_cents: 2750, venue_id: randomUUID(), items: [] });
+    const elsewhere: ReadOrderTotal = () =>
+      Promise.resolve({ total_cents: 2750, venue_id: randomUUID(), status: 'new', items: [] });
     const res = await split({ mode: 'equal', people: 2 }, randomUUID(), collector, elsewhere);
     expect(res.status).toBe(404);
     expect(await count('bill_splits')).toBe(0);
