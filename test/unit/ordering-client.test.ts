@@ -8,6 +8,7 @@ const LINES = [{ id: '5b0c2f4e-1111-4222-8333-444455556666', name: 'Pulpo', qty:
 const ANSWER = {
   order_id: ORDER_ID,
   venue_id: '11111111-1111-4111-8111-111111111111',
+  status: 'new',
   total_cents: 1850,
   items: LINES,
 };
@@ -44,7 +45,7 @@ afterEach(async () => {
 describe('createOrderTotalReader', () => {
   it('reads the total and the venue with an orders.total service token', async () => {
     const read = readerOf(await start(send(200, ANSWER)));
-    expect(await read(ORDER_ID)).toEqual({ total_cents: 1850, venue_id: ANSWER.venue_id, items: LINES });
+    expect(await read(ORDER_ID)).toEqual({ total_cents: 1850, venue_id: ANSWER.venue_id, status: 'new', items: LINES });
     expect(getServiceToken).toHaveBeenCalledWith('orders.total');
     expect(seen?.url).toBe(`/internal/orders/${ORDER_ID}/total`);
     expect(seen?.headers.authorization).toBe('Bearer service-token');
@@ -62,7 +63,8 @@ describe('createOrderTotalReader', () => {
 
   it.each([
     ['a missing total', { order_id: ORDER_ID, venue_id: ANSWER.venue_id }],
-    ['no lines', { order_id: ORDER_ID, venue_id: ANSWER.venue_id, total_cents: 1850 }],
+    ['no lines', { order_id: ORDER_ID, venue_id: ANSWER.venue_id, status: 'new', total_cents: 1850 }],
+    ['no status', { order_id: ORDER_ID, venue_id: ANSWER.venue_id, total_cents: 1850, items: LINES }],
     ['a line without a price', { ...ANSWER, items: [{ id: 'x', name: 'Pulpo', qty: 1 }] }],
     ['a negative total', { ...ANSWER, total_cents: -1 }],
     ['a total with decimals', { ...ANSWER, total_cents: 10.5 }],

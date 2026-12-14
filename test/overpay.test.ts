@@ -32,7 +32,7 @@ beforeEach(async () => {
 const orderOf =
   (total_cents: number, venue_id = VENUE_ID): ReadOrderTotal =>
   () =>
-    Promise.resolve({ total_cents, venue_id, items: [] });
+    Promise.resolve({ total_cents, venue_id, status: 'new', items: [] });
 
 const pay = (readOrderTotal: ReadOrderTotal, orderId: string, body: object, key = randomUUID()) =>
   asStaff(testApp(identity, db.pool, readOrderTotal), 'post', `/api/v1/orders/${orderId}/payments`, collector)
@@ -64,6 +64,15 @@ describe('overpay check', () => {
   it('refuses a cash payment above the order total, whatever is tendered', async () => {
     const res = await pay(orderOf(1000), randomUUID(), { method: 'cash', amount_cents: 1001, tendered_cents: 2000 });
     expect(res.status).toBe(422);
+    await recordsNothing();
+  });
+
+  it('refuses a payment on a cancelled order', async () => {
+    const cancelled: ReadOrderTotal = () => Promise.resolve({ total_cents: 1000, venue_id: VENUE_ID, status: 'cancelled', items: [] });
+    const res = await pay(cancelled, randomUUID(), { method: 'cash', amount_cents: 500 });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: { code: 'order_cancelled', message: 'The order is cancelled, nothing can be charged' } });
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
     await recordsNothing();
   });
 
