@@ -10,11 +10,13 @@ import {
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createBillService } from './application/bill.service.js';
+import { createErasure } from './application/erasure.service.js';
 import { createHistoryService } from './application/history.service.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { createRefundsService } from './application/refunds.service.js';
 import { createShiftsService } from './application/shifts.service.js';
 import { loadPaymentsConfig } from './config.js';
+import { consumeErasure } from './consumers/erasure.js';
 import { createOrderTotalReader } from './infrastructure/ordering-client.js';
 
 const config = loadPaymentsConfig();
@@ -38,6 +40,12 @@ const readOrderTotal = createOrderTotalReader({
 });
 const relay = createRelay({ pool, broker, onError: (error) => logger.error({ err: error }, 'outbox relay failed') });
 relay.start();
+const erasure = await consumeErasure({
+  broker,
+  pool,
+  erasure: createErasure(),
+  onError: (error) => logger.error({ err: error }, 'erasure failed'),
+});
 
 const app = buildApp({
   serviceName: config.SERVICE_NAME,
@@ -61,5 +69,5 @@ listenForShutdown({
   server,
   pool,
   logger,
-  consumers: [relay, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
+  consumers: [relay, erasure, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
 });
