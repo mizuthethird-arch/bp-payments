@@ -68,10 +68,13 @@ describe('overpay check', () => {
   });
 
   it('refuses a payment on a cancelled order', async () => {
-    const cancelled: ReadOrderTotal = () => Promise.resolve({ total_cents: 1000, venue_id: VENUE_ID, status: 'cancelled', items: [] });
+    const cancelled: ReadOrderTotal = () =>
+      Promise.resolve({ total_cents: 1000, venue_id: VENUE_ID, status: 'cancelled', items: [] });
     const res = await pay(cancelled, randomUUID(), { method: 'cash', amount_cents: 500 });
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: { code: 'order_cancelled', message: 'The order is cancelled, nothing can be charged' } });
+    expect(res.body).toEqual({
+      error: { code: 'order_cancelled', message: 'The order is cancelled, nothing can be charged' },
+    });
     expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPayments');
     await recordsNothing();
   });

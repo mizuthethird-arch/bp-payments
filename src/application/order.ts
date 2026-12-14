@@ -27,9 +27,14 @@ export async function readOrder(read: ReadOrderTotal, venueId: string, orderId: 
 }
 
 /** Like readOrder, and also refuses with 409 for a cancelled order, because nothing can be charged, split or comped on it. */
-export async function readChargeableOrder(read: ReadOrderTotal, venueId: string, orderId: string): Promise<OrderTotal | Refused> {
+export async function readChargeableOrder(
+  read: ReadOrderTotal,
+  venueId: string,
+  orderId: string,
+): Promise<OrderTotal | Refused> {
   const order = await readOrder(read, venueId, orderId);
   if ('refused' in order) return order;
-  if (order.status === 'cancelled') return refused(409, 'order_cancelled', 'The order is cancelled, nothing can be charged');
+  if (order.status === 'cancelled')
+    return refused(409, 'order_cancelled', 'The order is cancelled, nothing can be charged');
   return order;
 }
