@@ -7,6 +7,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { buildApp } from '../src/app.js';
 import { createBillService } from '../src/application/bill.service.js';
+import { createHistoryService } from '../src/application/history.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 import { createRefundsService } from '../src/application/refunds.service.js';
 import { createShiftsService } from '../src/application/shifts.service.js';
@@ -46,6 +47,14 @@ export async function startIdentity() {
         .setSubject('user-1')
         .setExpirationTime('10m')
         .sign(privateKey),
+    signService: (scope: string, sub = 'reports') =>
+      new SignJWT({ scope })
+        .setProtectedHeader({ alg: 'ES256', kid: 'k1' })
+        .setIssuer(ISSUER)
+        .setAudience('service')
+        .setSubject(sub)
+        .setExpirationTime('10m')
+        .sign(privateKey),
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
@@ -72,6 +81,7 @@ export function testApp(
     bills: createBillService({ pool, readOrderTotal }),
     refunds: createRefundsService(),
     shifts: createShiftsService({ pool, now }),
+    history: createHistoryService({ pool }),
     auth: identity.auth,
     staffCookie: '__Host-bp_s_at',
     csrfCookie: '__Host-bp_csrf',
