@@ -12,12 +12,17 @@ Payments service of Bar Praza. In v1 the bar charges at pickup with cash or its 
 | `POST /api/v1/orders/{id}/split`    | payments.collect + CSRF + `Idempotency-Key` | Splits what is left to pay into parts: `equal`, `amount` or `items`.                                       |
 | `DELETE /api/v1/orders/{id}/split`  | payments.collect + CSRF                     | Cancels the open split while none of its parts is paid.                                                    |
 | `POST /api/v1/orders/{id}/comps`    | payments.comp + CSRF + `Idempotency-Key`    | An invitación or discount: `lines`, `percent` or `amount`, with a reason.                                  |
+| `GET /internal/payments/history`    | service token `payments.history`            | Every payment with its refunds, a page at a time, for the reports rebuild.                                 |
 
 Every payment writes `payment.succeeded` (ordering marks the order paid from it) and an `audit.entry` through the outbox, in the same transaction. The same `Idempotency-Key` with the same body records the payment once.
 
 ## Open shift
 
 A payment needs an open shift of the venue: without one, `POST /orders/{id}/payments` answers 409 `no_open_shift` and records nothing. Recording a payment holds a shared lock on the open shift row, so closing the shift waits for the payments in flight and its totals never miss one.
+
+## History for reports
+
+`GET /internal/payments/history?after=&limit=` is for a service token with the `payments.history` scope; a staff cookie is refused. It pages through the payments of every venue ordered by id, 1 to 500 at a time (500 by default). Each payment carries its refunds and the Madrid business day of the payment and of each refund. `next_cursor` is sent as `after` for the next page and is `null` on the last one.
 
 ## Overpay check
 

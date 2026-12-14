@@ -10,6 +10,7 @@ import {
 import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createBillService } from './application/bill.service.js';
+import { createHistoryService } from './application/history.service.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { createRefundsService } from './application/refunds.service.js';
 import { createShiftsService } from './application/shifts.service.js';
@@ -47,6 +48,7 @@ const app = buildApp({
   bills: createBillService({ pool, readOrderTotal }),
   refunds: createRefundsService(),
   shifts: createShiftsService({ pool, now: () => new Date() }),
+  history: createHistoryService({ pool }),
   auth,
   staffCookie: config.STAFF_COOKIE,
   csrfCookie: config.CSRF_COOKIE,
