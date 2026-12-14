@@ -214,9 +214,9 @@ describe('POST /api/v1/orders/:id/comps', () => {
     const body = { kind: 'amount', amount_cents: 100, reason: 'staff' };
     expect((await comp(body, owner, randomUUID(), undefined, randomUUID())).status).toBe(404);
     expect((await comp(body, owner, randomUUID(), undefined, 'nope')).status).toBe(404);
-    const elsewhere: ReadOrderTotal = () => Promise.resolve({ total_cents: 2750, venue_id: randomUUID(), items: [] });
+    const elsewhere: ReadOrderTotal = () => Promise.resolve({ total_cents: 2750, venue_id: randomUUID(), status: 'new', items: [] });
     expect((await comp(body, owner, randomUUID(), elsewhere)).status).toBe(404);
-    const cancelled: ReadOrderTotal = () => Promise.resolve({ total_cents: 2750, venue_id: VENUE_ID, status: 'cancelled', items: [] });
+    const cancelled: ReadOrderTotal = () => Promise.resolve({ total_cents: 2750, venue_id: '11111111-1111-1111-1111-111111111111', status: 'cancelled', items: [] });
     expect((await comp(body, owner, randomUUID(), cancelled)).status).toBe(409);
     const down: ReadOrderTotal = () => Promise.reject(new Error('down'));
     const res = await comp(body, owner, randomUUID(), down);

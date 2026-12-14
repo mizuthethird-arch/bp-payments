@@ -28,7 +28,7 @@ import {
 } from '../infrastructure/bills.repository.js';
 import { listOrderPayments } from '../infrastructure/payments.repository.js';
 import { audit, outboxOf, type Actor } from './actor.js';
-import { readOrder, refused, type ReadOrderTotal, type Refused } from './order.js';
+import { readChargeableOrder, readOrder, refused, type ReadOrderTotal, type Refused } from './order.js';
 
 export interface Bill {
   order_id: string;
@@ -93,7 +93,7 @@ export function createBillService(deps: { pool: DbPool; readOrderTotal: ReadOrde
     },
 
     async split(tx, actor, orderId, input) {
-      const order = await readOrder(deps.readOrderTotal, actor.venueId, orderId);
+      const order = await readChargeableOrder(deps.readOrderTotal, actor.venueId, orderId);
       if ('refused' in order) return order;
       await lockOrder(tx, actor.venueId, orderId);
       const { paid, comped, due } = await amountsOf(tx, actor.venueId, orderId, order.total_cents);
@@ -142,7 +142,7 @@ export function createBillService(deps: { pool: DbPool; readOrderTotal: ReadOrde
     },
 
     async comp(tx, actor, orderId, input) {
-      const order = await readOrder(deps.readOrderTotal, actor.venueId, orderId);
+      const order = await readChargeableOrder(deps.readOrderTotal, actor.venueId, orderId);
       if ('refused' in order) return order;
       await lockOrder(tx, actor.venueId, orderId);
       if (await readOpenSplit(tx, actor.venueId, orderId)) {
