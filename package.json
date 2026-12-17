@@ -28,7 +28,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@barpraza/testing": "0.5.54",
+    "@barpraza/testing": "0.5.57",
     "@eslint/js": "10.0.1",
     "@types/express": "5.0.6",
     "@types/node": "26.6.6",
