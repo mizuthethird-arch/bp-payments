@@ -44,7 +44,8 @@ describe('loadPaymentsConfig', () => {
     expect(config.PROVIDER_PAYMENTS).toBe('mock');
     expect(config.PAYMENTS_SIM_URL).toBe('http://payments-sim:4010');
     expect(config.PAYMENTS_SIM_WEBHOOK_SECRET).toBe('dev-payments-sim-secret');
-    expect(config.PAYMENTS_RETURN_URL).toBe('https://bp.localhost');
+    expect(config.PAYMENTS_RETURN_URL).toBe('https://public.bp.localhost');
+    expect(config.CARD_SETUP_RETURN_URL).toBe('https://public.bp.localhost/cuenta?v=tarjetas');
   });
 
   it('takes only mock, real or off as the payments provider', () => {

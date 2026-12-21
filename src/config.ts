@@ -16,8 +16,8 @@ export function loadPaymentsConfig(source: EnvSource = process.env) {
       PROVIDER_PAYMENTS: z.enum(['mock', 'real', 'off']).default('mock'),
       PAYMENTS_SIM_URL: z.url().default('http://payments-sim:4010'),
       PAYMENTS_SIM_WEBHOOK_SECRET: z.string().min(1).default('dev-payments-sim-secret'),
-      PAYMENTS_RETURN_URL: z.url().default('https://bp.localhost'),
-      CARD_SETUP_RETURN_URL: z.url().default('https://public.bp.localhost/cuenta'),
+      PAYMENTS_RETURN_URL: z.url().default('https://public.bp.localhost'),
+      CARD_SETUP_RETURN_URL: z.url().default('https://public.bp.localhost/cuenta?v=tarjetas'),
       CUSTOMER_COOKIE: z.string().min(1).default('__Host-bp_c_at'),
       VENUE_ID: z.string().min(1).default('11111111-1111-1111-1111-111111111111'),
       CSRF_ALLOWED_ORIGINS: z
