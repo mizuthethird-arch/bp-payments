@@ -14,7 +14,11 @@ const sim = createPaymentsSim({ url: 'http://sim.invalid', webhookSecret: SECRET
 
 /** A provider that answers like the simulator and remembers what it was asked. */
 function fakeProvider() {
-  const calls = { returnUrls: [] as (string | undefined)[], open: [] as number[], refund: [] as { sessionId: string; amountCents: number }[] };
+  const calls = {
+    returnUrls: [] as (string | undefined)[],
+    open: [] as number[],
+    refund: [] as { sessionId: string; amountCents: number }[],
+  };
   let failRefund = false;
   const provider: PaymentProvider = {
     name: 'sim',
