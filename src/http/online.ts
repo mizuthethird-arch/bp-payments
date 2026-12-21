@@ -2,6 +2,7 @@ import { rawBodyOf, withTransaction, type DbPool } from '@barpraza/service-kit';
 import type { Express } from 'express';
 import { z } from 'zod';
 import type { OnlinePayments } from '../application/online-payments.service.js';
+import type { SavedCards } from '../application/saved-cards.service.js';
 import type { PaymentProvider } from '../ports/payment-provider.js';
 import { refuse } from './body.js';
 
@@ -19,14 +20,31 @@ const webhookEvent = z.object({
   }),
 });
 
+const setupEvent = z.object({
+  id: z.string().min(1).max(100),
+  type: z.literal('setup.succeeded'),
+  created: z.number().int(),
+  data: z.object({
+    setup_id: z.string().min(1).max(100),
+    payment_method: z.object({
+      id: z.string().min(1).max(100),
+      brand: z.string().min(1).max(20),
+      last4: z.string().regex(/^[0-9]{4}$/),
+    }),
+  }),
+});
+
+type WebhookPayment = z.infer<typeof webhookEvent>;
+
 export interface OnlineRouteDeps {
   pool: DbPool;
   online: OnlinePayments;
+  cards: SavedCards;
   provider: PaymentProvider | null;
 }
 
 /** Registers the payment session of an order (public) and the signed webhook of the payment provider. */
-export function registerOnlineRoutes(app: Express, { pool, online, provider }: OnlineRouteDeps): void {
+export function registerOnlineRoutes(app: Express, { pool, online, cards, provider }: OnlineRouteDeps): void {
   app.post('/api/v1/orders/:id/payment-intent', async (req, res) => {
     const id = String(req.params['id']);
     const session = orderId.safeParse(id).success ? await online.sessionOf(pool, id) : null;
@@ -58,12 +76,16 @@ export function registerOnlineRoutes(app: Express, { pool, online, provider }: O
       refuse(res, 400, 'bad_signature', 'The webhook signature is missing, wrong or too old');
       return;
     }
+    const setup = setupEvent.safeParse(req.body);
     const event = webhookEvent.safeParse(req.body);
-    if (!event.success) {
+    const payment = event.success ? event.data : null;
+    if (!setup.success && payment === null) {
       refuse(res, 400, 'validation_error', 'The body is not a payment provider event');
       return;
     }
-    const result = await withTransaction(pool, (tx) => online.onWebhook(tx, event.data));
+    const result = await withTransaction(pool, (tx) =>
+      setup.success ? cards.onSetupWebhook(tx, setup.data) : online.onWebhook(tx, payment as WebhookPayment),
+    );
     if (result === 'unknown_session') refuse(res, 404, 'not_found', 'No such payment session');
     else res.json({ received: true });
   });

@@ -11,6 +11,7 @@ import { createHistoryService } from '../src/application/history.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 import { createRefundsService } from '../src/application/refunds.service.js';
 import { createShiftsService } from '../src/application/shifts.service.js';
+import { createSavedCards } from '../src/application/saved-cards.service.js';
 import { createOnlinePayments } from '../src/application/online-payments.service.js';
 import type { PaymentProvider } from '../src/ports/payment-provider.js';
 
@@ -39,6 +40,7 @@ export async function startIdentity() {
       jwksUrl: url,
       issuer: ISSUER,
       staffCookie: '__Host-bp_s_at',
+      customerCookie: '__Host-bp_c_at',
       denylist: { has: () => Promise.resolve(false) },
     }),
     sign: (permissions: string[], extra: Record<string, unknown> = { stf: STAFF_ID, name: 'Uxía Test' }) =>
@@ -47,6 +49,14 @@ export async function startIdentity() {
         .setIssuer(ISSUER)
         .setAudience('staff')
         .setSubject('user-1')
+        .setExpirationTime('10m')
+        .sign(privateKey),
+    signCustomer: (sub: string) =>
+      new SignJWT({})
+        .setProtectedHeader({ alg: 'ES256', kid: 'k1' })
+        .setIssuer(ISSUER)
+        .setAudience('customer')
+        .setSubject(sub)
         .setExpirationTime('10m')
         .sign(privateKey),
     signService: (scope: string, sub = 'reports') =>
@@ -85,6 +95,8 @@ export function testApp(
     refunds: createRefundsService({ provider }),
     online: createOnlinePayments({ provider, returnUrl: 'https://bp.localhost' }),
     provider,
+    cards: createSavedCards({ pool, provider, returnUrl: 'https://public.bp.localhost/cuenta' }),
+    venueId: VENUE_ID,
     shifts: createShiftsService({ pool, now }),
     history: createHistoryService({ pool }),
     auth: identity.auth,

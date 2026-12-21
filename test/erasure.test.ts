@@ -21,7 +21,8 @@ let mysql: MysqlHandle;
 let rabbit: RabbitHandle;
 let db: TestDatabase;
 let broker: Broker;
-const erasure = createErasure();
+const cards = { eraseCustomer: vi.fn(() => Promise.resolve()) };
+const erasure = createErasure(cards);
 
 beforeAll(async () => {
   mysql = await startMysql();
@@ -68,10 +69,20 @@ async function replies(): Promise<Record<string, unknown>[]> {
   });
 }
 
-const erase = (orderIds: string[], requestId = 'req-1') =>
-  withTransaction(db.pool, (tx) => erasure.erase(tx, VENUE, { request_id: requestId, order_ids: orderIds }));
+const erase = (orderIds: string[], requestId = 'req-1', customerId: string | null = null) =>
+  withTransaction(db.pool, (tx) =>
+    erasure.erase(tx, VENUE, { customer_id: customerId, request_id: requestId, order_ids: orderIds }),
+  );
 
 describe('erasing a customer in payments', () => {
+  it('removes the saved cards of the customer, and of nobody for a guest', async () => {
+    cards.eraseCustomer.mockClear();
+    await erase([], 'req-cards', 'cust-1');
+    await erase([], 'req-guest', null);
+    expect(cards.eraseCustomer).toHaveBeenCalledTimes(1);
+    expect(cards.eraseCustomer).toHaveBeenCalledWith(expect.anything(), VENUE, 'cust-1');
+  });
+
   it('takes the names off the parts of the splits of their orders and keeps the amounts', async () => {
     await split(ORDER_A, ['Ana', null]);
     await split(ORDER_B, ['Luis']);

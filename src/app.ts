@@ -14,10 +14,12 @@ import { registerOnlineRoutes } from './http/online.js';
 import { registerRefundRoutes } from './http/refunds.js';
 import type { OnlinePayments } from './application/online-payments.service.js';
 import type { PaymentProvider } from './ports/payment-provider.js';
+import type { SavedCards } from './application/saved-cards.service.js';
+import { registerCardRoutes } from './http/cards.js';
 import { registerShiftRoutes } from './http/shifts.js';
 
 export interface AppDeps extends GuardDeps {
-  auth: GuardDeps['auth'] & Pick<ReturnType<typeof createAuth>, 'requireService'>;
+  auth: GuardDeps['auth'] & Pick<ReturnType<typeof createAuth>, 'requireService' | 'requireCustomer'>;
   serviceName: string;
   pool: DbPool;
   logger: Logger;
@@ -29,9 +31,11 @@ export interface AppDeps extends GuardDeps {
   history: HistoryService;
   online: OnlinePayments;
   provider: PaymentProvider | null;
+  cards: SavedCards;
+  venueId: string;
 }
 
-/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes, the refund route, the shift routes, the payment history for services, the online payment session and the provider webhook. */
+/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes, the refund route, the shift routes, the payment history for services, the online payment session, the provider webhook and the saved cards of a customer. */
 export function buildApp(deps: AppDeps): Express {
   return createService({
     serviceName: deps.serviceName,
@@ -45,7 +49,8 @@ export function buildApp(deps: AppDeps): Express {
       registerRefundRoutes(app, { pool: deps.pool, service: deps.refunds, guards });
       registerShiftRoutes(app, { pool: deps.pool, service: deps.shifts, guards });
       registerHistoryRoutes(app, deps.history, deps.auth);
-      registerOnlineRoutes(app, { pool: deps.pool, online: deps.online, provider: deps.provider });
+      registerOnlineRoutes(app, { pool: deps.pool, online: deps.online, cards: deps.cards, provider: deps.provider });
+      registerCardRoutes(app, { cards: deps.cards, auth: deps.auth, csrf: guards.csrf, venueId: deps.venueId });
     },
   });
 }

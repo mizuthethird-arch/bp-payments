@@ -103,3 +103,35 @@ describe('providerFor', () => {
     expect(live.verifyWebhook(body, sign(body, Math.floor(Date.now() / 1000)))).toBe(true);
   });
 });
+
+describe('payments-sim saved cards', () => {
+  it('opens a setup session with the return url', async () => {
+    const fetchMock = answer(201, { id: 'seti_1', url: 'https://pay/setup/seti_1', status: 'open' });
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await sim.openSetup({ returnUrl: 'https://bp/cuenta' })).toEqual({
+      id: 'seti_1',
+      url: 'https://pay/setup/seti_1',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://sim:4010/v1/setup-sessions',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ return_url: 'https://bp/cuenta' }) }),
+    );
+  });
+
+  it('detaches a card by its reference', async () => {
+    const fetchMock = answer(200, {});
+    vi.stubGlobal('fetch', fetchMock);
+    await sim.detachCard('pm_1/x');
+    expect(fetchMock).toHaveBeenCalledWith('http://sim:4010/v1/payment-methods/pm_1%2Fx', { method: 'DELETE' });
+  });
+
+  it('counts a card the simulator no longer knows as detached', async () => {
+    vi.stubGlobal('fetch', answer(404, {}));
+    await expect(sim.detachCard('pm_gone')).resolves.toBeUndefined();
+  });
+
+  it('fails when the simulator cannot detach', async () => {
+    vi.stubGlobal('fetch', answer(503, {}));
+    await expect(sim.detachCard('pm_1')).rejects.toThrow('payments-sim answered 503');
+  });
+});

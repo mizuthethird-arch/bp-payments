@@ -46,6 +46,23 @@ export function createPaymentsSim(settings: PaymentsSimSettings): PaymentProvide
       return { id: done.id };
     },
 
+    async openSetup({ returnUrl }) {
+      const setup = (await post(`${settings.url}/v1/setup-sessions`, { return_url: returnUrl })) as {
+        id: string;
+        url: string;
+      };
+      return { id: setup.id, url: setup.url };
+    },
+
+    async detachCard(providerCardId) {
+      const response = await fetch(`${settings.url}/v1/payment-methods/${encodeURIComponent(providerCardId)}`, {
+        method: 'DELETE',
+      });
+      if (!response.ok && response.status !== 404) {
+        throw new Error(`payments-sim answered ${String(response.status)}`);
+      }
+    },
+
     verifyWebhook(rawBody, signature) {
       const match = HEADER.exec(signature ?? '');
       if (match === null) return false;
