@@ -73,14 +73,17 @@ async function asCustomer(
   csrf = true,
 ) {
   const token = await identity.signCustomer(customerId);
-  let call = request(application)[method](`/api/v1${path}`).set('Cookie', `__Host-bp_c_at=${token}; __Host-bp_csrf=${CSRF}`);
+  const agent = request(application);
+  let call = agent[method](`/api/v1${path}`).set('Cookie', `__Host-bp_c_at=${token}; __Host-bp_csrf=${CSRF}`);
   if (csrf) call = call.set('Origin', ORIGIN).set('X-CSRF-Token', CSRF);
   return call;
 }
 
 const signed = (text: string) => {
   const at = Math.floor(Date.now() / 1000);
-  return `t=${String(at)},v1=${createHmac('sha256', SECRET).update(`${String(at)}.${text}`).digest('hex')}`;
+  return `t=${String(at)},v1=${createHmac('sha256', SECRET)
+    .update(`${String(at)}.${text}`)
+    .digest('hex')}`;
 };
 
 function webhook(event: object, application = app()) {
@@ -100,7 +103,9 @@ const setupSucceeded = (setupId: string, card = { id: `pm_${randomUUID()}`, bran
 });
 
 async function providerSetupId(): Promise<string> {
-  const [rows] = await db.pool.query<RowDataPacket[]>('SELECT provider_setup_id FROM card_setups ORDER BY created_at DESC LIMIT 1');
+  const [rows] = await db.pool.query<RowDataPacket[]>(
+    'SELECT provider_setup_id FROM card_setups ORDER BY created_at DESC LIMIT 1',
+  );
   return String(rows[0]?.['provider_setup_id']);
 }
 
@@ -259,7 +264,9 @@ describe('DELETE /me/payment-methods/{id}', () => {
     expect((await asCustomer('get', '/me/payment-methods', ANA)).body.payment_methods).toEqual([]);
     const cards = createSavedCards({ pool: db.pool, provider: fake.provider, returnUrl: 'https://x.test' });
     await cards.detachRemoved();
-    const [failed] = await db.pool.query<RowDataPacket[]>('SELECT detach_attempts, detached_at FROM saved_payment_methods');
+    const [failed] = await db.pool.query<RowDataPacket[]>(
+      'SELECT detach_attempts, detached_at FROM saved_payment_methods',
+    );
     expect(Number(failed[0]?.['detach_attempts'])).toBe(2);
     expect(failed[0]?.['detached_at']).toBeNull();
     fake.state.failDetach = false;
@@ -279,7 +286,10 @@ describe('erasure of a customer', () => {
     await withTransaction(db.pool, (tx) => cards.eraseCustomer(tx, VENUE_ID, ANA));
     expect((await asCustomer('get', '/me/payment-methods', ANA)).body.payment_methods).toEqual([]);
     expect((await asCustomer('get', '/me/payment-methods', LUIS)).body.payment_methods).toHaveLength(1);
-    expect((await outbox('payment_method.removed')).map((data) => data['provider_pm_id']).sort()).toEqual(['pm_e1', 'pm_e2']);
+    expect((await outbox('payment_method.removed')).map((data) => data['provider_pm_id']).sort()).toEqual([
+      'pm_e1',
+      'pm_e2',
+    ]);
     await cards.detachRemoved();
     expect(fake.detached.sort()).toEqual(['pm_e1', 'pm_e2']);
   });

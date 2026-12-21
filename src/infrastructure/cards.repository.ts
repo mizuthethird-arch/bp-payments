@@ -49,7 +49,11 @@ export async function insertSetup(
 }
 
 /** Locks the setup a provider event is about. */
-export async function lockSetup(tx: PoolConnection, provider: string, providerSetupId: string): Promise<SetupRow | null> {
+export async function lockSetup(
+  tx: PoolConnection,
+  provider: string,
+  providerSetupId: string,
+): Promise<SetupRow | null> {
   const [rows] = await tx.query<RowDataPacket[]>(
     'SELECT id, venue_id, customer_id, status FROM card_setups WHERE provider = ? AND provider_setup_id = ? FOR UPDATE',
     [provider, providerSetupId],

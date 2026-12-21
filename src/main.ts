@@ -96,5 +96,8 @@ listenForShutdown({
     relay,
     erasure,
     onlineEvents,
-    { stop: () => Promise.resolve(clearInterval(detachJob)) }, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
+    { stop: () => Promise.resolve(clearInterval(detachJob)) },
+    { stop: () => broker.close() },
+    { stop: async () => valkey.disconnect() },
+  ],
 });

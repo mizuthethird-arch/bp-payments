@@ -15,8 +15,7 @@ export function consumeErasure(deps: ErasureConsumerDeps): Promise<Consumer> {
     pool: deps.pool,
     queue: 'payments.events',
     bindings: ['customer.erasure_requested'],
-    handler: (event, tx) =>
-      deps.erasure.erase(tx, event.venue_id, event.data as ErasureRequest),
+    handler: (event, tx) => deps.erasure.erase(tx, event.venue_id, event.data as ErasureRequest),
     onError: deps.onError,
   });
 }

@@ -108,7 +108,10 @@ describe('payments-sim saved cards', () => {
   it('opens a setup session with the return url', async () => {
     const fetchMock = answer(201, { id: 'seti_1', url: 'https://pay/setup/seti_1', status: 'open' });
     vi.stubGlobal('fetch', fetchMock);
-    expect(await sim.openSetup({ returnUrl: 'https://bp/cuenta' })).toEqual({ id: 'seti_1', url: 'https://pay/setup/seti_1' });
+    expect(await sim.openSetup({ returnUrl: 'https://bp/cuenta' })).toEqual({
+      id: 'seti_1',
+      url: 'https://pay/setup/seti_1',
+    });
     expect(fetchMock).toHaveBeenCalledWith(
       'http://sim:4010/v1/setup-sessions',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ return_url: 'https://bp/cuenta' }) }),
