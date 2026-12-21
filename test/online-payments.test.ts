@@ -131,7 +131,7 @@ describe('POST /api/v1/orders/:id/payment-intent', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ order_id: ORDER_ID, status: 'open', amount_cents: 2750, currency: 'EUR' });
     expect(res.body.redirect_url).toMatch(/^https:\/\/pay\.bp\.localhost\/s\/cs_/);
-    expectMatchesOpenApi('payments', 'post', '/orders/{id}/payment-intent', 200, res.body);
+    expectMatchesOpenApi(res, 'payments', 'postOrdersByIdPaymentIntent');
   });
 
   it('answers 404 before the session exists and for an id that is not a UUID', async () => {
