@@ -19,6 +19,8 @@ const provider: PaymentProvider = {
   verifyWebhook: () => true,
   openSession: () => Promise.resolve({ id: 'cs_consumer', url: 'https://pay.bp.localhost/s/cs_consumer' }),
   refund: () => Promise.resolve({ id: 're_consumer' }),
+  openSetup: () => Promise.reject(new Error('not used')),
+  detachCard: () => Promise.reject(new Error('not used')),
 };
 
 let mysql: MysqlHandle;

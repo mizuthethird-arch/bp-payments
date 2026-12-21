@@ -1,5 +1,5 @@
 import { consume, type Broker, type Consumer, type DbPool } from '@barpraza/service-kit';
-import type { Erasure } from '../application/erasure.service.js';
+import type { Erasure, ErasureRequest } from '../application/erasure.service.js';
 
 export interface ErasureConsumerDeps {
   broker: Broker;
@@ -16,7 +16,7 @@ export function consumeErasure(deps: ErasureConsumerDeps): Promise<Consumer> {
     queue: 'payments.events',
     bindings: ['customer.erasure_requested'],
     handler: (event, tx) =>
-      deps.erasure.erase(tx, event.venue_id, event.data as { request_id: string; order_ids: string[] }),
+      deps.erasure.erase(tx, event.venue_id, event.data as ErasureRequest),
     onError: deps.onError,
   });
 }

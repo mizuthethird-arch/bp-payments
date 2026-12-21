@@ -19,6 +19,7 @@ import { loadPaymentsConfig } from './config.js';
 import { consumeErasure } from './consumers/erasure.js';
 import { consumeOnline } from './consumers/online.js';
 import { createOnlinePayments } from './application/online-payments.service.js';
+import { createSavedCards } from './application/saved-cards.service.js';
 import { providerFor } from './infrastructure/providers.js';
 import { createOrderTotalReader } from './infrastructure/ordering-client.js';
 
@@ -32,6 +33,7 @@ const auth = createAuth({
   jwksUrl: config.JWKS_URL,
   issuer: config.JWT_ISSUER,
   staffCookie: config.STAFF_COOKIE,
+  customerCookie: config.CUSTOMER_COOKIE,
   denylist: createSessionDenylist(valkey),
   identityUrl: config.IDENTITY_URL,
   clientId: 'payments',
@@ -43,12 +45,17 @@ const readOrderTotal = createOrderTotalReader({
 });
 const provider = providerFor(config);
 const online = createOnlinePayments({ provider, returnUrl: config.PAYMENTS_RETURN_URL });
+const cards = createSavedCards({ pool, provider, returnUrl: config.CARD_SETUP_RETURN_URL });
+const detachJob = setInterval(() => {
+  cards.detachRemoved().catch((error: unknown) => logger.error({ err: error }, 'card detach job failed'));
+}, 60_000);
+detachJob.unref();
 const relay = createRelay({ pool, broker, onError: (error) => logger.error({ err: error }, 'outbox relay failed') });
 relay.start();
 const erasure = await consumeErasure({
   broker,
   pool,
-  erasure: createErasure(),
+  erasure: createErasure(cards),
   onError: (error) => logger.error({ err: error }, 'erasure failed'),
 });
 
@@ -69,6 +76,8 @@ const app = buildApp({
   refunds: createRefundsService({ provider }),
   online,
   provider,
+  cards,
+  venueId: config.VENUE_ID,
   shifts: createShiftsService({ pool, now: () => new Date() }),
   history: createHistoryService({ pool }),
   auth,
@@ -83,5 +92,9 @@ listenForShutdown({
   server,
   pool,
   logger,
-  consumers: [relay, erasure, onlineEvents, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
+  consumers: [
+    relay,
+    erasure,
+    onlineEvents,
+    { stop: () => Promise.resolve(clearInterval(detachJob)) }, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
 });

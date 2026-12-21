@@ -29,6 +29,8 @@ function fakeProvider() {
       calls.refund.push({ sessionId: input.sessionId, amountCents: input.amountCents });
       return Promise.resolve({ id: `re_${randomUUID()}` });
     },
+    openSetup: () => Promise.reject(new Error('not used')),
+    detachCard: () => Promise.reject(new Error('not used')),
   };
   return { provider, calls, failRefunds: () => (failRefund = true) };
 }
