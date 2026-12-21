@@ -14,13 +14,14 @@ const sim = createPaymentsSim({ url: 'http://sim.invalid', webhookSecret: SECRET
 
 /** A provider that answers like the simulator and remembers what it was asked. */
 function fakeProvider() {
-  const calls = { open: [] as number[], refund: [] as { sessionId: string; amountCents: number }[] };
+  const calls = { returnUrls: [] as (string | undefined)[], open: [] as number[], refund: [] as { sessionId: string; amountCents: number }[] };
   let failRefund = false;
   const provider: PaymentProvider = {
     name: 'sim',
     verifyWebhook: sim.verifyWebhook,
-    openSession: ({ amountCents }) => {
+    openSession: ({ amountCents, returnUrl }) => {
       calls.open.push(amountCents);
+      calls.returnUrls.push(returnUrl);
       const id = `cs_${randomUUID()}`;
       return Promise.resolve({ id, url: `https://pay.bp.localhost/s/${id}` });
     },
@@ -115,6 +116,7 @@ describe('payment.requested opens one provider session per order', () => {
     await requestPayment();
     await requestPayment();
     expect(fake.calls.open).toEqual([2750]);
+    expect(fake.calls.returnUrls).toEqual([`https://bp.localhost/pedido?id=${ORDER_ID}`]);
     const session = await sessionOf();
     expect(session['status']).toBe('open');
     expect(Number(session['amount_cents'])).toBe(2750);

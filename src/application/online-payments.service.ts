@@ -42,6 +42,7 @@ export interface OnlinePayments {
 
 export interface OnlinePaymentsDeps {
   provider: PaymentProvider | null;
+  /** The public site. The provider sends the customer back to the tracking page of the order there. */
   returnUrl: string;
 }
 
@@ -93,7 +94,8 @@ export function createOnlinePayments(deps: OnlinePaymentsDeps): OnlinePayments {
     async request(tx, venueId, data) {
       if (provider === null) return;
       if ((await sessionOfOrder(tx, data.order_id)) !== null) return;
-      const opened = await provider.openSession({ amountCents: data.amount_cents, returnUrl: deps.returnUrl });
+      const returnUrl = `${deps.returnUrl.replace(/\/$/, '')}/pedido?id=${encodeURIComponent(data.order_id)}`;
+      const opened = await provider.openSession({ amountCents: data.amount_cents, returnUrl });
       await insertSession(tx, {
         id: randomUUID(),
         venue_id: venueId,
