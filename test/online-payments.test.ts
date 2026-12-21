@@ -224,13 +224,15 @@ describe('POST /api/v1/webhooks/payments/:provider', () => {
     expect(await count('provider_events')).toBe(0);
   });
 
-  it('answers 400 without a signature header', async () => {
-    const res = await request(app())
-      .post('/api/v1/webhooks/payments/sim')
-      .set('Content-Type', 'application/json')
-      .send('{}');
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('bad_signature');
+  it('answers 401 unauthorized without a signature header, before anything else', async () => {
+    for (const provider of ['sim', 'stripe']) {
+      const res = await request(app())
+        .post(`/api/v1/webhooks/payments/${provider}`)
+        .set('Content-Type', 'application/json')
+        .send('{}');
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('unauthorized');
+    }
   });
 
   it('answers 400 validation_error for a signed body that is not a provider event', async () => {

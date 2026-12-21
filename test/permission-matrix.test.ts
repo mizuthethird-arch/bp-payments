@@ -13,6 +13,7 @@ import { createHistoryService } from '../src/application/history.service.js';
 import { createPaymentsService } from '../src/application/payments.service.js';
 import { createRefundsService } from '../src/application/refunds.service.js';
 import { createShiftsService } from '../src/application/shifts.service.js';
+import { createOnlinePayments } from '../src/application/online-payments.service.js';
 import { anyOrder, broker, ORIGIN } from './helpers.js';
 
 const pool = { query: () => Promise.resolve([[{ ok: 1 }], []]) } as unknown as DbPool;
@@ -29,7 +30,9 @@ beforeAll(async () => {
     broker,
     payments: createPaymentsService({ pool, readOrderTotal: anyOrder }),
     bills: createBillService({ pool, readOrderTotal: anyOrder }),
-    refunds: createRefundsService(),
+    refunds: createRefundsService({ provider: null }),
+    online: createOnlinePayments({ provider: null, returnUrl: ORIGIN }),
+    provider: null,
     shifts: createShiftsService({ pool, now: () => new Date() }),
     history: createHistoryService({ pool }),
     auth: createAuth({ jwksUrl: `${jwks.url}/jwks`, issuer: jwks.issuer }),

@@ -45,11 +45,16 @@ export function registerOnlineRoutes(app: Express, { pool, online, provider }: O
   });
 
   app.post('/api/v1/webhooks/payments/:provider', async (req, res) => {
+    const signature = req.header('x-sim-signature');
+    if (signature === undefined) {
+      refuse(res, 401, 'unauthorized', 'The webhook carries no signature');
+      return;
+    }
     if (provider === null || req.params['provider'] !== provider.name) {
       refuse(res, 404, 'not_found', 'No such payment provider');
       return;
     }
-    if (!provider.verifyWebhook(rawBodyOf(req), req.header('x-sim-signature'))) {
+    if (!provider.verifyWebhook(rawBodyOf(req), signature)) {
       refuse(res, 400, 'bad_signature', 'The webhook signature is missing, wrong or too old');
       return;
     }
