@@ -126,7 +126,7 @@ describe('POST /me/payment-methods/setup', () => {
     expect(response.status).toBe(201);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body.redirect_url).toMatch(/^https:\/\/pay\.bp\.localhost\/setup\/seti_/);
-    expectMatchesOpenApi('payments', 'POST', '/me/payment-methods/setup', 201, response.body);
+    expectMatchesOpenApi(response, 'payments', 'postMePaymentMethodsSetup');
   });
 
   it('answers 503 when online payments are off', async () => {
@@ -165,7 +165,7 @@ describe('setup.succeeded webhook', () => {
     expect(list.body.payment_methods).toEqual([
       { id: expect.any(String), brand: 'mastercard', last4: '4444', created_at: expect.any(String) },
     ]);
-    expectMatchesOpenApi('payments', 'GET', '/me/payment-methods', 200, list.body);
+    expectMatchesOpenApi(list, 'payments', 'getMePaymentMethods');
     expect(await outbox('payment_method.saved')).toEqual([
       { customer_id: ANA, provider_pm_id: 'pm_ana', brand: 'mastercard', last4: '4444' },
     ]);
@@ -228,6 +228,7 @@ describe('DELETE /me/payment-methods/{id}', () => {
     const id = await saveCard(ANA, { id: 'pm_gone', brand: 'visa', last4: '4242' });
     const response = await asCustomer('delete', `/me/payment-methods/${id}`, ANA);
     expect(response.status).toBe(204);
+    expectMatchesOpenApi(response, 'payments', 'deleteMePaymentMethodsById');
     expect((await asCustomer('get', '/me/payment-methods', ANA)).body.payment_methods).toEqual([]);
     expect(await outbox('payment_method.removed')).toEqual([{ customer_id: ANA, provider_pm_id: 'pm_gone' }]);
     expect(fake.detached).toEqual(['pm_gone']);

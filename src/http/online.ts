@@ -34,6 +34,8 @@ const setupEvent = z.object({
   }),
 });
 
+type WebhookPayment = z.infer<typeof webhookEvent>;
+
 export interface OnlineRouteDeps {
   pool: DbPool;
   online: OnlinePayments;
@@ -76,12 +78,13 @@ export function registerOnlineRoutes(app: Express, { pool, online, cards, provid
     }
     const setup = setupEvent.safeParse(req.body);
     const event = webhookEvent.safeParse(req.body);
-    if (!setup.success && !event.success) {
+    const payment = event.success ? event.data : null;
+    if (!setup.success && payment === null) {
       refuse(res, 400, 'validation_error', 'The body is not a payment provider event');
       return;
     }
     const result = await withTransaction(pool, (tx) =>
-      setup.success ? cards.onSetupWebhook(tx, setup.data) : online.onWebhook(tx, event.data!),
+      setup.success ? cards.onSetupWebhook(tx, setup.data) : online.onWebhook(tx, payment as WebhookPayment),
     );
     if (result === 'unknown_session') refuse(res, 404, 'not_found', 'No such payment session');
     else res.json({ received: true });
