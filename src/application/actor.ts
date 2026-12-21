@@ -9,6 +9,9 @@ export interface Actor {
   requestId: string;
 }
 
+/** Bar Praza itself, for changes no staff member made, such as an automatic refund. */
+export const SYSTEM_ACTOR = { staffId: '00000000-0000-0000-0000-000000000000', name: 'Sistema', requestId: 'system' };
+
 export function outboxOf(venueId: string): Outbox {
   return createOutbox({ producer: 'payments', venueId });
 }
@@ -20,7 +23,7 @@ export async function audit(
   change: { action: string; entity: string; entityId: string; data: Record<string, string> },
 ): Promise<void> {
   await createAudit(outboxOf(actor.venueId))(tx, {
-    actor_kind: 'staff',
+    actor_kind: actor.staffId === SYSTEM_ACTOR.staffId ? 'system' : 'staff',
     actor_id: actor.staffId,
     action: change.action,
     entity: change.entity,

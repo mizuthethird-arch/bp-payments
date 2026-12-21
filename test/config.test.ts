@@ -38,4 +38,17 @@ describe('loadPaymentsConfig', () => {
   it('refuses a missing JWKS URL', () => {
     expect(() => loadPaymentsConfig({ ...base, JWKS_URL: '' })).toThrow();
   });
+
+  it('uses the payments simulator by default', () => {
+    const config = loadPaymentsConfig(base);
+    expect(config.PROVIDER_PAYMENTS).toBe('mock');
+    expect(config.PAYMENTS_SIM_URL).toBe('http://payments-sim:4010');
+    expect(config.PAYMENTS_SIM_WEBHOOK_SECRET).toBe('dev-payments-sim-secret');
+    expect(config.PAYMENTS_RETURN_URL).toBe('https://bp.localhost');
+  });
+
+  it('takes only mock, real or off as the payments provider', () => {
+    expect(loadPaymentsConfig({ ...base, PROVIDER_PAYMENTS: 'off' }).PROVIDER_PAYMENTS).toBe('off');
+    expect(() => loadPaymentsConfig({ ...base, PROVIDER_PAYMENTS: 'stripe' })).toThrow();
+  });
 });

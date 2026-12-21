@@ -1,13 +1,13 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { DbPool } from '@barpraza/service-kit';
-import type { Charge, PaymentMethod } from '../domain/payment.js';
+import type { Charge, StoredMethod } from '../domain/payment.js';
 
 export type Db = DbPool | PoolConnection;
 
 export interface Payment {
   id: string;
   order_id: string;
-  method: PaymentMethod;
+  method: StoredMethod;
   amount_cents: number;
   tendered_cents: number | null;
   change_cents: number;
@@ -23,7 +23,7 @@ function toPayment(row: RowDataPacket): Payment {
   return {
     id: String(row['id']),
     order_id: String(row['order_id']),
-    method: row['method'] as PaymentMethod,
+    method: row['method'] as StoredMethod,
     amount_cents: Number(row['amount_cents']),
     tendered_cents: row['tendered_cents'] === null ? null : Number(row['tendered_cents']),
     change_cents: Number(row['change_cents']),

@@ -11,6 +11,8 @@ import { createHistoryService } from '../src/application/history.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 import { createRefundsService } from '../src/application/refunds.service.js';
 import { createShiftsService } from '../src/application/shifts.service.js';
+import { createOnlinePayments } from '../src/application/online-payments.service.js';
+import type { PaymentProvider } from '../src/ports/payment-provider.js';
 
 export const ORIGIN = 'https://bp.localhost';
 export const CSRF = 'payments-csrf';
@@ -71,6 +73,7 @@ export function testApp(
   pool: DbPool,
   readOrderTotal: ReadOrderTotal = anyOrder,
   now: () => Date = () => new Date(),
+  provider: PaymentProvider | null = null,
 ): Express {
   return buildApp({
     serviceName: 'bp-payments',
@@ -79,7 +82,9 @@ export function testApp(
     broker,
     payments: createPaymentsService({ pool, readOrderTotal }),
     bills: createBillService({ pool, readOrderTotal }),
-    refunds: createRefundsService(),
+    refunds: createRefundsService({ provider }),
+    online: createOnlinePayments({ provider, returnUrl: 'https://bp.localhost' }),
+    provider,
     shifts: createShiftsService({ pool, now }),
     history: createHistoryService({ pool }),
     auth: identity.auth,
