@@ -193,6 +193,24 @@ describe('POST /api/v1/webhooks/payments/:provider', () => {
     ]);
   });
 
+  it('stores a success that names no method as card_online', async () => {
+    await requestPayment();
+    await webhook(event('payment.succeeded', String((await sessionOf())['provider_session_id'])));
+    const [rows] = await db.pool.query<RowDataPacket[]>('SELECT method FROM payments');
+    expect(rows[0]?.['method']).toBe('card_online');
+  });
+
+  it('knows no session while online payments are off', async () => {
+    const result = await withTransaction(db.pool, (tx) =>
+      online(null).onWebhook(tx, {
+        id: 'evt_off',
+        type: 'payment.succeeded',
+        data: { session_id: 'cs_x', amount_cents: 1 },
+      }),
+    );
+    expect(result).toBe('unknown_session');
+  });
+
   it('announces payment.failed without a reason as null', async () => {
     await requestPayment();
     await webhook(event('payment.failed', String((await sessionOf())['provider_session_id'])));
@@ -287,6 +305,18 @@ describe('refunds of online payments', () => {
     expect(res.body.error.code).toBe('provider_error');
     expect(await count('refunds')).toBe(0);
     expect(await outbox()).toEqual([]);
+  });
+
+  it('answers 409 provider_refund_unavailable for an online payment without a session', async () => {
+    const paymentId = randomUUID();
+    await db.pool.query(
+      `INSERT INTO payments (id, venue_id, order_id, method, amount_cents, change_cents, taken_by, taken_by_name)
+       VALUES (?, ?, ?, 'bizum', 900, 0, ?, 'Pago online')`,
+      [paymentId, VENUE_ID, ORDER_ID, randomUUID()],
+    );
+    const res = await refund(paymentId, { amount_cents: 500, reason: 'Falta un plato' });
+    expect(res.status).toBe(409);
+    expect(fake.calls.refund).toEqual([]);
   });
 
   it('answers 409 provider_refund_unavailable while online payments are off', async () => {

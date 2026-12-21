@@ -64,6 +64,21 @@ describe('consumeOnline', () => {
       },
       { timeout: 20_000, interval: 200 },
     );
+    await withTransaction(db.pool, (tx) =>
+      outbox.enqueue(tx, 'payment.refund_requested', {
+        order_id: ORDER,
+        payment_id: '77777777-7777-4777-8777-777777777777',
+        amount_cents: 1500,
+        reason: 'payment_after_timeout',
+      }),
+    );
+    await vi.waitFor(
+      async () => {
+        const [rows] = await db.pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM inbox');
+        expect(Number(rows[0]?.['n'])).toBe(2);
+      },
+      { timeout: 20_000, interval: 200 },
+    );
     await relay.stop();
     await consumer.stop();
     expect(errors).toEqual([]);
