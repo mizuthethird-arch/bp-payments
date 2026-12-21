@@ -73,7 +73,9 @@ async function sessionOf(orderId = ORDER_ID): Promise<RowDataPacket> {
 }
 
 const signed = (text: string, at = Math.floor(Date.now() / 1000), secret = SECRET) =>
-  `t=${String(at)},v1=${createHmac('sha256', secret).update(`${String(at)}.${text}`).digest('hex')}`;
+  `t=${String(at)},v1=${createHmac('sha256', secret)
+    .update(`${String(at)}.${text}`)
+    .digest('hex')}`;
 
 function webhook(event: object, header?: string, provider = 'sim', application = app()) {
   const text = JSON.stringify(event);
@@ -169,7 +171,9 @@ describe('POST /api/v1/webhooks/payments/:provider', () => {
     await webhook(event('payment.succeeded', String((await sessionOf())['provider_session_id']), { method: 'card' }));
     const other = await sessionOf('55555555-5555-4555-8555-555555555555');
     await webhook(event('payment.succeeded', String(other['provider_session_id']), { method: 'wallet' }));
-    const [rows] = await db.pool.query<RowDataPacket[]>('SELECT method, amount_cents FROM payments ORDER BY amount_cents');
+    const [rows] = await db.pool.query<RowDataPacket[]>(
+      'SELECT method, amount_cents FROM payments ORDER BY amount_cents',
+    );
     expect(rows.map((row) => [row['method'], Number(row['amount_cents'])])).toEqual([
       ['wallet', 900],
       ['card_online', 2750],

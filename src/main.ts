@@ -17,6 +17,9 @@ import { createRefundsService } from './application/refunds.service.js';
 import { createShiftsService } from './application/shifts.service.js';
 import { loadPaymentsConfig } from './config.js';
 import { consumeErasure } from './consumers/erasure.js';
+import { consumeOnline } from './consumers/online.js';
+import { createOnlinePayments } from './application/online-payments.service.js';
+import { providerFor } from './infrastructure/providers.js';
 import { createOrderTotalReader } from './infrastructure/ordering-client.js';
 
 const config = loadPaymentsConfig();
@@ -38,6 +41,8 @@ const readOrderTotal = createOrderTotalReader({
   orderingUrl: config.ORDERING_URL,
   getServiceToken: auth.getServiceToken,
 });
+const provider = providerFor(config);
+const online = createOnlinePayments({ provider, returnUrl: config.PAYMENTS_RETURN_URL });
 const relay = createRelay({ pool, broker, onError: (error) => logger.error({ err: error }, 'outbox relay failed') });
 relay.start();
 const erasure = await consumeErasure({
@@ -47,6 +52,13 @@ const erasure = await consumeErasure({
   onError: (error) => logger.error({ err: error }, 'erasure failed'),
 });
 
+const onlineEvents = await consumeOnline({
+  broker,
+  pool,
+  online,
+  onError: (error) => logger.error({ err: error }, 'online payment event failed'),
+});
+
 const app = buildApp({
   serviceName: config.SERVICE_NAME,
   pool,
@@ -54,7 +66,9 @@ const app = buildApp({
   broker,
   payments: createPaymentsService({ pool, readOrderTotal }),
   bills: createBillService({ pool, readOrderTotal }),
-  refunds: createRefundsService(),
+  refunds: createRefundsService({ provider }),
+  online,
+  provider,
   shifts: createShiftsService({ pool, now: () => new Date() }),
   history: createHistoryService({ pool }),
   auth,
@@ -69,5 +83,5 @@ listenForShutdown({
   server,
   pool,
   logger,
-  consumers: [relay, erasure, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
+  consumers: [relay, erasure, onlineEvents, { stop: () => broker.close() }, { stop: async () => valkey.disconnect() }],
 });

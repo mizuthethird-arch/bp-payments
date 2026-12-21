@@ -1,12 +1,12 @@
 import type { RowDataPacket } from 'mysql2/promise';
-import type { PaymentMethod } from '../domain/payment.js';
+import type { StoredMethod } from '../domain/payment.js';
 import type { Db } from './payments.repository.js';
 
 export interface HistoryPayment {
   payment_id: string;
   venue_id: string;
   order_id: string;
-  method: PaymentMethod;
+  method: StoredMethod;
   amount_cents: number;
   change_cents: number;
   created_at: Date;
@@ -30,7 +30,7 @@ export async function readPaymentHistory(db: Db, after: string | null, limit: nu
     payment_id: String(row['id']),
     venue_id: String(row['venue_id']),
     order_id: String(row['order_id']),
-    method: row['method'] as PaymentMethod,
+    method: row['method'] as StoredMethod,
     amount_cents: Number(row['amount_cents']),
     change_cents: Number(row['change_cents']),
     created_at: row['created_at'] as Date,

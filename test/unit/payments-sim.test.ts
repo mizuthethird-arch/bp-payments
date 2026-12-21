@@ -8,7 +8,9 @@ const NOW = 1_800_000_000;
 const sim = createPaymentsSim({ url: 'http://sim:4010', webhookSecret: SECRET, now: () => NOW });
 const body = '{"id":"evt_1","type":"payment.succeeded"}';
 const sign = (text: string, at = NOW, secret = SECRET) =>
-  `t=${String(at)},v1=${createHmac('sha256', secret).update(`${String(at)}.${text}`).digest('hex')}`;
+  `t=${String(at)},v1=${createHmac('sha256', secret)
+    .update(`${String(at)}.${text}`)
+    .digest('hex')}`;
 
 const answer = (status: number, json: unknown) =>
   vi.fn().mockResolvedValue({ ok: status < 300, status, json: () => Promise.resolve(json) });

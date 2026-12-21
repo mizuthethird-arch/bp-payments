@@ -13,6 +13,10 @@ export function loadPaymentsConfig(source: EnvSource = process.env) {
       ORDERING_URL: z.url(),
       STAFF_COOKIE: z.string().min(1).default('__Host-bp_s_at'),
       CSRF_COOKIE: z.string().min(1).default('__Host-bp_csrf'),
+      PROVIDER_PAYMENTS: z.enum(['mock', 'real', 'off']).default('mock'),
+      PAYMENTS_SIM_URL: z.url().default('http://payments-sim:4010'),
+      PAYMENTS_SIM_WEBHOOK_SECRET: z.string().min(1).default('dev-payments-sim-secret'),
+      PAYMENTS_RETURN_URL: z.url().default('https://bp.localhost'),
       CSRF_ALLOWED_ORIGINS: z
         .string()
         .min(1)

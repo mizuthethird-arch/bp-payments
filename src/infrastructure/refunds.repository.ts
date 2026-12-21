@@ -1,11 +1,11 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
-import type { PaymentMethod } from '../domain/payment.js';
+import type { StoredMethod } from '../domain/payment.js';
 
 export interface Refund {
   id: string;
   payment_id: string;
   order_id: string;
-  method: PaymentMethod;
+  method: StoredMethod;
   amount_cents: number;
   reason: string;
   refunded_by: string;
@@ -17,7 +17,7 @@ export interface Refund {
 export interface RefundablePayment {
   id: string;
   order_id: string;
-  method: PaymentMethod;
+  method: StoredMethod;
   amount_cents: number;
 }
 
@@ -35,7 +35,7 @@ export async function lockPayment(tx: PoolConnection, venueId: string, id: strin
   return {
     id: String(row['id']),
     order_id: String(row['order_id']),
-    method: row['method'] as PaymentMethod,
+    method: row['method'] as StoredMethod,
     amount_cents: Number(row['amount_cents']),
   };
 }
@@ -86,7 +86,7 @@ export async function readRefund(tx: PoolConnection, venueId: string, id: string
     id: String(row['id']),
     payment_id: String(row['payment_id']),
     order_id: String(row['order_id']),
-    method: row['method'] as PaymentMethod,
+    method: row['method'] as StoredMethod,
     amount_cents: Number(row['amount_cents']),
     reason: String(row['reason']),
     refunded_by: String(row['refunded_by']),

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { createBroker, createOutbox, createRelay, withTransaction, type Broker } from '@barpraza/service-kit';
 import {
   BAR_PRAZA_VENUE_ID,
@@ -68,6 +67,5 @@ describe('consumeOnline', () => {
     await relay.stop();
     await consumer.stop();
     expect(errors).toEqual([]);
-    expect(randomUUID()).toBeTruthy();
   });
 });
