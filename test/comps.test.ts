@@ -14,6 +14,7 @@ import {
   STAFF_ID,
   tableOrder,
   testApp,
+  VENUE_ID,
   VINO,
   type Identity,
 } from './helpers.js';
@@ -288,5 +289,56 @@ describe('GET /api/v1/orders/:id/bill', () => {
     expect((await request(app()).get(`/api/v1/orders/${ORDER_ID}/bill`)).status).toBe(401);
     const cook = await identity.sign(['console.status']);
     expect((await asStaff(app(), 'get', `/api/v1/orders/${ORDER_ID}/bill`, cook)).status).toBe(403);
+  });
+});
+
+describe('POST /internal/orders/:id/comps', () => {
+  const BODY = {
+    venue_id: VENUE_ID,
+    staff_id: 'owner-1',
+    staff_name: 'Manuel Rei',
+    comp: { kind: 'amount', amount_cents: 500, reason: 'long_wait' },
+  };
+
+  async function approved(body: object = BODY, scope = 'payments.comp', key = randomUUID(), orderId = ORDER_ID) {
+    return request(app())
+      .post(`/internal/orders/${orderId}/comps`)
+      .set('Authorization', `Bearer ${await identity.signService(scope, 'ops')}`)
+      .set('Idempotency-Key', key)
+      .send(body);
+  }
+
+  it('records the comp in the name of the person who approved, once per key', async () => {
+    const key = randomUUID();
+    const first = await approved(BODY, 'payments.comp', key);
+    expect(first.status).toBe(201);
+    expectMatchesOpenApi(first, 'payments', 'postInternalOrdersByIdComps');
+    expect(first.body).toMatchObject({ amount_cents: 500, given_by: 'owner-1', given_by_name: 'Manuel Rei' });
+    expect((await approved(BODY, 'payments.comp', key)).body).toEqual(first.body);
+    expect(await count('comps')).toBe(1);
+    expect(await events('payment.comped')).toHaveLength(1);
+  });
+
+  it('refuses a comp over what is left, and an unknown order', async () => {
+    const tooMuch = { ...BODY, comp: { ...BODY.comp, amount_cents: 2751 } };
+    expect((await approved(tooMuch)).status).toBe(422);
+    expect((await approved(BODY, 'payments.comp', randomUUID(), randomUUID())).status).toBe(404);
+    expect((await approved(BODY, 'payments.comp', randomUUID(), 'x')).status).toBe(404);
+    expect(await count('comps')).toBe(0);
+  });
+
+  it.each([
+    ['no approver', { ...BODY, staff_id: '' }],
+    ['no comp', { ...BODY, comp: undefined }],
+    ['an unknown field', { ...BODY, role: 'owner' }],
+  ])('refuses %s with 400', async (_name, body) => {
+    expect((await approved(body)).status).toBe(400);
+  });
+
+  it('is only for a service token with payments.comp', async () => {
+    expect((await approved(BODY, 'payments.history')).status).toBe(403);
+    const asOwner = await asStaff(app(), 'post', `/internal/orders/${ORDER_ID}/comps`, owner).send(BODY);
+    expect(asOwner.status).toBe(401);
+    expect(await count('comps')).toBe(0);
   });
 });
