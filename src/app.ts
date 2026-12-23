@@ -45,7 +45,7 @@ export function buildApp(deps: AppDeps): Express {
     routes: (app) => {
       const guards = createGuards(deps);
       registerPaymentRoutes(app, { pool: deps.pool, service: deps.payments, guards });
-      registerBillRoutes(app, { pool: deps.pool, service: deps.bills, guards });
+      registerBillRoutes(app, { pool: deps.pool, service: deps.bills, guards, auth: deps.auth });
       registerRefundRoutes(app, { pool: deps.pool, service: deps.refunds, guards });
       registerShiftRoutes(app, { pool: deps.pool, service: deps.shifts, guards });
       registerHistoryRoutes(app, deps.history, deps.auth);
