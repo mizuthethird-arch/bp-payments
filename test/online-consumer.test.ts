@@ -23,6 +23,8 @@ const provider: PaymentProvider = {
   detachCard: () => Promise.reject(new Error('not used')),
 };
 
+const returnToCards = vi.fn(() => Promise.resolve());
+
 let mysql: MysqlHandle;
 let rabbit: RabbitHandle;
 let db: TestDatabase;
@@ -48,6 +50,7 @@ describe('consumeOnline', () => {
       broker,
       pool: db.pool,
       online: createOnlinePayments({ provider, returnUrl: 'https://bp.localhost' }),
+      giftCards: { returnToCards },
       onError: (error) => errors.push(error),
       queue: 'payments.online.consumer-test',
     });
@@ -79,6 +82,13 @@ describe('consumeOnline', () => {
         const [rows] = await db.pool.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM inbox');
         expect(Number(rows[0]?.['n'])).toBe(2);
       },
+      { timeout: 20_000, interval: 200 },
+    );
+    await withTransaction(db.pool, (tx) =>
+      outbox.enqueue(tx, 'order.cancelled', { order_id: ORDER, reason: null, cancelled_by: null }),
+    );
+    await vi.waitFor(
+      () => expect(returnToCards).toHaveBeenCalledExactlyOnceWith(expect.anything(), BAR_PRAZA_VENUE_ID, ORDER),
       { timeout: 20_000, interval: 200 },
     );
     await relay.stop();

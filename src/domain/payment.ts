@@ -1,10 +1,13 @@
 export type PaymentMethod = 'cash' | 'card_terminal';
 
-/** Every method a payment row can hold: the counter ones and the ones paid on the provider page. */
-export type StoredMethod = PaymentMethod | 'card_online' | 'bizum' | 'wallet';
+/** The methods paid on the provider page. */
+export type OnlineMethod = 'card_online' | 'bizum' | 'wallet';
+
+/** Every method a payment row can hold. */
+export type StoredMethod = PaymentMethod | OnlineMethod | 'gift_card';
 
 export function isOnline(method: StoredMethod): boolean {
-  return method !== 'cash' && method !== 'card_terminal';
+  return method === 'card_online' || method === 'bizum' || method === 'wallet';
 }
 
 export interface PaymentInput {
@@ -15,7 +18,7 @@ export interface PaymentInput {
 }
 
 export interface Charge {
-  method: PaymentMethod;
+  method: PaymentMethod | 'gift_card';
   amount_cents: number;
   tendered_cents: number | null;
   change_cents: number;

@@ -46,6 +46,15 @@ Everything is in whole cents and always works on what is left to pay: the order 
 - A comp is refused while a split is open (409 `split_open`). A percent is rounded down, a line can be comped only for the units not comped before, and a comp is never above what is left to pay. It writes `payment.comped` with `settled: true` when nothing is left.
 - Payments, splits and comps of one order take the same row lock (`order_locks`), so parallel requests are checked one after the other.
 
+## Gift cards
+
+bp-growth owns the cards and their balance. This service only moves the money, for a service token with `payments.gift`.
+
+- `POST /internal/gift-cards/{id}/session` opens the payment page of a card. The provider webhook publishes `gift_card.paid`, once.
+- `POST /internal/gift-cards/{id}/sale` records a card sold at the bar for cash or on the terminal. It needs an open shift and counts in its totals.
+- `POST /internal/orders/{id}/gift-payments` pays an order with a card: the smaller of `max_cents` and what is left. Repeating the same `payment_id` answers the same payment.
+- On `order.cancelled` the money that gift cards paid is refunded to them: `payment.refunded` with the method `gift_card`.
+
 ## Run the tests (Docker only)
 
 ```bash

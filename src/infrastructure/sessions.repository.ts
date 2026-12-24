@@ -4,7 +4,9 @@ import type { Db } from './payments.repository.js';
 export interface SessionRow {
   id: string;
   venue_id: string;
+  /** The order the session pays, or the gift card it sells. */
   order_id: string;
+  purpose: 'order' | 'gift_card';
   provider_session_id: string;
   redirect_url: string;
   amount_cents: number;
@@ -15,6 +17,7 @@ const toSession = (row: RowDataPacket): SessionRow => ({
   id: String(row['id']),
   venue_id: String(row['venue_id']),
   order_id: String(row['order_id']),
+  purpose: row['purpose'] as SessionRow['purpose'],
   provider_session_id: String(row['provider_session_id']),
   redirect_url: String(row['redirect_url']),
   amount_cents: Number(row['amount_cents']),
@@ -27,7 +30,10 @@ async function one(db: Db, sql: string, params: unknown[]): Promise<SessionRow |
 }
 
 export const sessionOfOrder = (db: Db, orderId: string) =>
-  one(db, 'SELECT * FROM payment_sessions WHERE order_id = ?', [orderId]);
+  one(db, "SELECT * FROM payment_sessions WHERE order_id = ? AND purpose = 'order'", [orderId]);
+
+export const sessionOfGiftCard = (db: Db, giftCardId: string) =>
+  one(db, "SELECT * FROM payment_sessions WHERE order_id = ? AND purpose = 'gift_card'", [giftCardId]);
 
 /** Locks the session a provider event is about, so two webhooks of one session are applied one after the other. */
 export const lockProviderSession = (tx: PoolConnection, provider: string, providerSessionId: string) =>
@@ -44,9 +50,18 @@ export async function insertSession(
   row: Omit<SessionRow, 'status'> & { provider: string },
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO payment_sessions (id, venue_id, order_id, provider, provider_session_id, redirect_url, amount_cents)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [row.id, row.venue_id, row.order_id, row.provider, row.provider_session_id, row.redirect_url, row.amount_cents],
+    `INSERT INTO payment_sessions (id, venue_id, order_id, purpose, provider, provider_session_id, redirect_url, amount_cents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      row.id,
+      row.venue_id,
+      row.order_id,
+      row.purpose,
+      row.provider,
+      row.provider_session_id,
+      row.redirect_url,
+      row.amount_cents,
+    ],
   );
 }
 

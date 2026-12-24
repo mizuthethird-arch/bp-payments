@@ -11,6 +11,7 @@ import { Redis } from 'ioredis';
 import { buildApp } from './app.js';
 import { createBillService } from './application/bill.service.js';
 import { createErasure } from './application/erasure.service.js';
+import { createGiftCards } from './application/gift-cards.service.js';
 import { createHistoryService } from './application/history.service.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { createRefundsService } from './application/refunds.service.js';
@@ -45,6 +46,8 @@ const readOrderTotal = createOrderTotalReader({
 });
 const provider = providerFor(config);
 const online = createOnlinePayments({ provider, returnUrl: config.PAYMENTS_RETURN_URL });
+const refunds = createRefundsService({ provider });
+const giftCards = createGiftCards({ readOrderTotal, refunds });
 const cards = createSavedCards({ pool, provider, returnUrl: config.CARD_SETUP_RETURN_URL });
 const detachJob = setInterval(() => {
   cards.detachRemoved().catch((error: unknown) => logger.error({ err: error }, 'card detach job failed'));
@@ -63,6 +66,7 @@ const onlineEvents = await consumeOnline({
   broker,
   pool,
   online,
+  giftCards,
   onError: (error) => logger.error({ err: error }, 'online payment event failed'),
 });
 
@@ -73,8 +77,9 @@ const app = buildApp({
   broker,
   payments: createPaymentsService({ pool, readOrderTotal }),
   bills: createBillService({ pool, readOrderTotal }),
-  refunds: createRefundsService({ provider }),
+  refunds,
   online,
+  giftCards,
   provider,
   cards,
   venueId: config.VENUE_ID,

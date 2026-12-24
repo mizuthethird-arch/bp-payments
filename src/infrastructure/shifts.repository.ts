@@ -37,8 +37,8 @@ const sumOf = (table: string, alias: string, method: string | null) =>
   `(SELECT COALESCE(SUM(${alias}.amount_cents), 0) FROM ${table} ${alias} WHERE ${inShift(alias)}${method === null ? '' : ` AND ${alias}.method = '${method}'`})`;
 
 const SELECT_SHIFT = `SELECT s.*, DATE_FORMAT(s.business_date, '%Y-%m-%d') AS day,
-  ${sumOf('payments', 'p', 'cash')} AS cash_cents,
-  ${sumOf('payments', 'p', 'card_terminal')} AS card_terminal_cents,
+  ${sumOf('payments', 'p', 'cash')} + ${sumOf('gift_card_sales', 'g', 'cash')} AS cash_cents,
+  ${sumOf('payments', 'p', 'card_terminal')} + ${sumOf('gift_card_sales', 'g', 'card_terminal')} AS card_terminal_cents,
   ${sumOf('comps', 'c', null)} AS comped_cents,
   ${sumOf('refunds', 'r', 'cash')} AS cash_refunded_cents,
   ${sumOf('refunds', 'r', 'card_terminal')} AS card_terminal_refunded_cents

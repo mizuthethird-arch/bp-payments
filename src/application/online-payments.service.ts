@@ -2,16 +2,19 @@ import { randomUUID } from 'node:crypto';
 import type { PoolConnection } from 'mysql2/promise';
 import type { PaymentProvider } from '../ports/payment-provider.js';
 import type { Db } from '../infrastructure/payments.repository.js';
+import { insertGiftCardSale } from '../infrastructure/gift-card-sales.repository.js';
 import { lockPayment, refundedCents } from '../infrastructure/refunds.repository.js';
 import {
   insertSession,
   lockProviderSession,
   rememberEvent,
+  sessionOfGiftCard,
   sessionOfOrder,
   settleSession,
   type SessionRow,
 } from '../infrastructure/sessions.repository.js';
 import { outboxOf, SYSTEM_ACTOR } from './actor.js';
+import { refused, type Refused } from './order.js';
 import { createRefundsService } from './refunds.service.js';
 
 export interface WebhookEvent {
@@ -34,6 +37,13 @@ export interface RefundRequest {
 
 export interface OnlinePayments {
   request(tx: PoolConnection, venueId: string, data: { order_id: string; amount_cents: number }): Promise<void>;
+  /** Opens the page that sells a gift card, or answers the one it already has. */
+  sellGiftCard(
+    tx: PoolConnection,
+    venueId: string,
+    giftCardId: string,
+    amountCents: number,
+  ): Promise<{ redirect_url: string } | Refused>;
   sessionOf(db: Db, orderId: string): Promise<SessionRow | null>;
   /** Applies a verified provider event. Answers 'unknown_session' for a session payments never opened. */
   onWebhook(tx: PoolConnection, event: WebhookEvent): Promise<'applied' | 'unknown_session'>;
@@ -42,7 +52,7 @@ export interface OnlinePayments {
 
 export interface OnlinePaymentsDeps {
   provider: PaymentProvider | null;
-  /** The public site. The provider sends the customer back to the tracking page of the order there. */
+  /** The public site. The provider sends the customer back there, to the page of the order or of the gift card. */
   returnUrl: string;
 }
 
@@ -55,6 +65,43 @@ const STORED_METHOD = { card: 'card_online', bizum: 'bizum', wallet: 'wallet' } 
 export function createOnlinePayments(deps: OnlinePaymentsDeps): OnlinePayments {
   const { provider } = deps;
   const refunds = createRefundsService({ provider });
+
+  async function open(
+    tx: PoolConnection,
+    pages: PaymentProvider,
+    session: Pick<SessionRow, 'venue_id' | 'order_id' | 'purpose' | 'amount_cents'>,
+    page: string,
+  ): Promise<string> {
+    const returnUrl = `${deps.returnUrl.replace(/\/$/, '')}/${page}?id=${encodeURIComponent(session.order_id)}`;
+    const opened = await pages.openSession({ amountCents: session.amount_cents, returnUrl });
+    await insertSession(tx, {
+      ...session,
+      id: randomUUID(),
+      provider: pages.name,
+      provider_session_id: opened.id,
+      redirect_url: opened.url,
+    });
+    return opened.url;
+  }
+
+  async function sold(tx: PoolConnection, session: SessionRow, event: WebhookEvent): Promise<void> {
+    const saleId = randomUUID();
+    await insertGiftCardSale(tx, {
+      id: saleId,
+      venue_id: session.venue_id,
+      gift_card_id: session.order_id,
+      method: STORED_METHOD[event.data.method ?? 'card'],
+      amount_cents: session.amount_cents,
+      sold_by: SYSTEM_ACTOR.staffId,
+      sold_by_name: 'Pago online',
+    });
+    await settleSession(tx, session.id, 'succeeded', saleId);
+    await outboxOf(session.venue_id).enqueue(tx, 'gift_card.paid', {
+      gift_card_id: session.order_id,
+      payment_id: saleId,
+      amount_cents: session.amount_cents,
+    });
+  }
 
   async function succeed(tx: PoolConnection, session: SessionRow, event: WebhookEvent): Promise<void> {
     const paymentId = randomUUID();
@@ -83,6 +130,7 @@ export function createOnlinePayments(deps: OnlinePaymentsDeps): OnlinePayments {
 
   async function fail(tx: PoolConnection, session: SessionRow, event: WebhookEvent): Promise<void> {
     await settleSession(tx, session.id, 'failed', null);
+    if (session.purpose === 'gift_card') return;
     await outboxOf(session.venue_id).enqueue(tx, 'payment.failed', {
       payment_id: session.id,
       order_id: session.order_id,
@@ -94,17 +142,20 @@ export function createOnlinePayments(deps: OnlinePaymentsDeps): OnlinePayments {
     async request(tx, venueId, data) {
       if (provider === null) return;
       if ((await sessionOfOrder(tx, data.order_id)) !== null) return;
-      const returnUrl = `${deps.returnUrl.replace(/\/$/, '')}/pedido?id=${encodeURIComponent(data.order_id)}`;
-      const opened = await provider.openSession({ amountCents: data.amount_cents, returnUrl });
-      await insertSession(tx, {
-        id: randomUUID(),
-        venue_id: venueId,
-        order_id: data.order_id,
-        provider: provider.name,
-        provider_session_id: opened.id,
-        redirect_url: opened.url,
-        amount_cents: data.amount_cents,
-      });
+      const { order_id, amount_cents } = data;
+      await open(tx, provider, { venue_id: venueId, order_id, purpose: 'order', amount_cents }, 'pedido');
+    },
+
+    async sellGiftCard(tx, venueId, giftCardId, amount_cents) {
+      if (provider === null) return refused(503, 'online_payments_off', 'Online payments are off');
+      const session = await sessionOfGiftCard(tx, giftCardId);
+      if (session !== null) return { redirect_url: session.redirect_url };
+      try {
+        const card = { venue_id: venueId, order_id: giftCardId, purpose: 'gift_card', amount_cents } as const;
+        return { redirect_url: await open(tx, provider, card, 'tarjeta-regalo') };
+      } catch (error) {
+        return refused(502, 'provider_error', `The payment page did not open: ${(error as Error).message}`);
+      }
     },
 
     sessionOf: sessionOfOrder,
@@ -115,14 +166,15 @@ export function createOnlinePayments(deps: OnlinePaymentsDeps): OnlinePayments {
       if (session === null) return 'unknown_session';
       if (!(await rememberEvent(tx, name, event.id))) return 'applied';
       if (session.status !== 'open' || event.type === 'refund.succeeded') return 'applied';
-      if (event.type === 'payment.succeeded') await succeed(tx, session, event);
-      else await fail(tx, session, event);
+      if (event.type === 'payment.failed') await fail(tx, session, event);
+      else if (session.purpose === 'gift_card') await sold(tx, session, event);
+      else await succeed(tx, session, event);
       return 'applied';
     },
 
     async refundRequested(tx, venueId, data) {
-      if (provider === null) throw new Error('Online payments are off');
       const payment = await lockPayment(tx, venueId, data.payment_id);
+      if (provider === null && payment?.method !== 'gift_card') throw new Error('Online payments are off');
       if (payment === null) return;
       const left = payment.amount_cents - (await refundedCents(tx, payment.id));
       if (left <= 0) return;
