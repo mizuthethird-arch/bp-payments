@@ -52,4 +52,24 @@ describe('loadPaymentsConfig', () => {
     expect(loadPaymentsConfig({ ...base, PROVIDER_PAYMENTS: 'off' }).PROVIDER_PAYMENTS).toBe('off');
     expect(() => loadPaymentsConfig({ ...base, PROVIDER_PAYMENTS: 'stripe' })).toThrow();
   });
+
+  it('keeps the clean-up off by default, with 30 days', () => {
+    const config = loadPaymentsConfig(base);
+    expect(config.RETENTION).toBe('off');
+    expect(config.REMOVED_CARD_RETENTION_DAYS).toBe(30);
+  });
+
+  it('reads the clean-up settings', () => {
+    const config = loadPaymentsConfig({ ...base, RETENTION: 'on', REMOVED_CARD_RETENTION_DAYS: '1' });
+    expect(config.RETENTION).toBe('on');
+    expect(config.REMOVED_CARD_RETENTION_DAYS).toBe(1);
+  });
+
+  it.each(['true', 'ON', 'yes'])('refuses %s as the clean-up switch', (value) => {
+    expect(() => loadPaymentsConfig({ ...base, RETENTION: value })).toThrow();
+  });
+
+  it.each(['0', '-1', '1.5', 'week'])('refuses %s as the days of the clean-up', (value) => {
+    expect(() => loadPaymentsConfig({ ...base, REMOVED_CARD_RETENTION_DAYS: value })).toThrow();
+  });
 });

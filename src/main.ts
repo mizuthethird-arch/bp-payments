@@ -15,12 +15,14 @@ import { createGiftCards } from './application/gift-cards.service.js';
 import { createHistoryService } from './application/history.service.js';
 import { createPaymentsService } from './application/payments.service.js';
 import { createRefundsService } from './application/refunds.service.js';
+import { forgetRemovedCards } from './application/retention.js';
 import { createShiftsService } from './application/shifts.service.js';
 import { loadPaymentsConfig } from './config.js';
 import { consumeErasure } from './consumers/erasure.js';
 import { consumeOnline } from './consumers/online.js';
 import { createOnlinePayments } from './application/online-payments.service.js';
 import { createSavedCards } from './application/saved-cards.service.js';
+import { startDailyJob } from './infrastructure/daily-job.js';
 import { providerFor } from './infrastructure/providers.js';
 import { createOrderTotalReader } from './infrastructure/ordering-client.js';
 
@@ -53,6 +55,12 @@ const detachJob = setInterval(() => {
   cards.detachRemoved().catch((error: unknown) => logger.error({ err: error }, 'card detach job failed'));
 }, 60_000);
 detachJob.unref();
+const retention = startDailyJob({
+  name: 'retention',
+  isOn: config.RETENTION === 'on',
+  logger,
+  run: () => forgetRemovedCards(pool, config.REMOVED_CARD_RETENTION_DAYS),
+});
 const relay = createRelay({ pool, broker, onError: (error) => logger.error({ err: error }, 'outbox relay failed') });
 relay.start();
 const erasure = await consumeErasure({
@@ -102,6 +110,7 @@ listenForShutdown({
     erasure,
     onlineEvents,
     { stop: () => Promise.resolve(clearInterval(detachJob)) },
+    retention,
     { stop: () => broker.close() },
     { stop: async () => valkey.disconnect() },
   ],
