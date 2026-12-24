@@ -7,6 +7,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { buildApp } from '../src/app.js';
 import { createBillService } from '../src/application/bill.service.js';
+import { createGiftCards } from '../src/application/gift-cards.service.js';
 import { createHistoryService } from '../src/application/history.service.js';
 import { createPaymentsService, type ReadOrderTotal } from '../src/application/payments.service.js';
 import { createRefundsService } from '../src/application/refunds.service.js';
@@ -85,6 +86,7 @@ export function testApp(
   now: () => Date = () => new Date(),
   provider: PaymentProvider | null = null,
 ): Express {
+  const refunds = createRefundsService({ provider });
   return buildApp({
     serviceName: 'bp-payments',
     pool,
@@ -92,7 +94,8 @@ export function testApp(
     broker,
     payments: createPaymentsService({ pool, readOrderTotal }),
     bills: createBillService({ pool, readOrderTotal }),
-    refunds: createRefundsService({ provider }),
+    refunds,
+    giftCards: createGiftCards({ readOrderTotal, refunds }),
     online: createOnlinePayments({ provider, returnUrl: 'https://bp.localhost' }),
     provider,
     cards: createSavedCards({ pool, provider, returnUrl: 'https://public.bp.localhost/cuenta' }),

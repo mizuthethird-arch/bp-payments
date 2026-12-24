@@ -1,6 +1,7 @@
 import { createService, pingBroker, pingDb, type Broker, type DbPool, type createAuth } from '@barpraza/service-kit';
 import type { Express } from 'express';
 import type { Logger } from 'pino';
+import type { GiftCardsService } from './application/gift-cards.service.js';
 import type { HistoryService } from './application/history.service.js';
 import type { BillService } from './application/bill.service.js';
 import type { PaymentsService } from './application/payments.service.js';
@@ -8,6 +9,7 @@ import type { RefundsService } from './application/refunds.service.js';
 import type { ShiftsService } from './application/shifts.service.js';
 import { registerBillRoutes } from './http/bill.js';
 import { createGuards, type GuardDeps } from './http/guards.js';
+import { registerGiftCardRoutes } from './http/gift-cards.js';
 import { registerHistoryRoutes } from './http/history.js';
 import { registerPaymentRoutes } from './http/payments.js';
 import { registerOnlineRoutes } from './http/online.js';
@@ -30,12 +32,13 @@ export interface AppDeps extends GuardDeps {
   shifts: ShiftsService;
   history: HistoryService;
   online: OnlinePayments;
+  giftCards: GiftCardsService;
   provider: PaymentProvider | null;
   cards: SavedCards;
   venueId: string;
 }
 
-/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes, the refund route, the shift routes, the payment history for services, the online payment session, the provider webhook and the saved cards of a customer. */
+/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes, the refund route, the shift routes, the payment history for services, the online payment session, the provider webhook, the saved cards of a customer and the money of the gift cards. */
 export function buildApp(deps: AppDeps): Express {
   return createService({
     serviceName: deps.serviceName,
@@ -50,6 +53,7 @@ export function buildApp(deps: AppDeps): Express {
       registerShiftRoutes(app, { pool: deps.pool, service: deps.shifts, guards });
       registerHistoryRoutes(app, deps.history, deps.auth);
       registerOnlineRoutes(app, { pool: deps.pool, online: deps.online, cards: deps.cards, provider: deps.provider });
+      registerGiftCardRoutes(app, deps);
       registerCardRoutes(app, { cards: deps.cards, auth: deps.auth, csrf: guards.csrf, venueId: deps.venueId });
     },
   });
