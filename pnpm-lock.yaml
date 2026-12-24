@@ -284,7 +284,7 @@ packages:
     hasBin: true
 
   '@barpraza/testing@0.5.64':
-    resolution: {integrity: sha512-gCuM+PsQXDUK2E8nKwhkkC8WTZK3fmD/PxUWk36KFR55pOmDptqZWmEtuK6nOeJ1lVYemsNDnKf8UDMS0yW7XQ==, tarball: http://127.0.0.1:4877/barpraza-testing-0.5.64.tgz}
+    resolution: {integrity: sha512-gCuM+PsQXDUK2E8nKwhkkC8WTZK3fmD/PxUWk36KFR55pOmDptqZWmEtuK6nOeJ1lVYemsNDnKf8UDMS0yW7XQ==}
 
   '@bcoe/v8-coverage@1.0.2':
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
