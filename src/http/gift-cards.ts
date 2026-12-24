@@ -15,13 +15,13 @@ export interface GiftCardRouteDeps {
 }
 
 const cents = z.number().int().min(1).max(MAX_AMOUNT_CENTS);
-const chargeInput = z.strictObject({ venue_id: z.uuid(), amount_cents: cents });
+const chargeInput = z.strictObject({ venue_id: z.guid(), amount_cents: cents });
 const saleInput = chargeInput.extend({
   method: z.enum(['cash', 'card_terminal']),
   staff_id: z.string().min(1).max(36),
   staff_name: z.string().min(1).max(120),
 });
-const paymentInput = z.strictObject({ venue_id: z.uuid(), payment_id: z.uuid(), max_cents: cents });
+const paymentInput = z.strictObject({ venue_id: z.guid(), payment_id: z.uuid(), max_cents: cents });
 
 const refuseCookies: RequestHandler = (req, res, next) => {
   if (req.headers.cookie !== undefined) throw new AppError('forbidden', 'Forbidden');
