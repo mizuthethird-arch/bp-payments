@@ -7,6 +7,7 @@ import type { BillService } from './application/bill.service.js';
 import type { PaymentsService } from './application/payments.service.js';
 import type { RefundsService } from './application/refunds.service.js';
 import type { ShiftsService } from './application/shifts.service.js';
+import { registerCustomerDataRoutes } from './http/customer-data.js';
 import { registerBillRoutes } from './http/bill.js';
 import { createGuards, type GuardDeps } from './http/guards.js';
 import { registerGiftCardRoutes } from './http/gift-cards.js';
@@ -38,7 +39,7 @@ export interface AppDeps extends GuardDeps {
   venueId: string;
 }
 
-/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes, the refund route, the shift routes, the payment history for services, the online payment session, the provider webhook, the saved cards of a customer and the money of the gift cards. */
+/** Builds bp-payments: the health routes of service-kit (/readyz checks MySQL and RabbitMQ), the payment routes, the bill, split and comp routes, the refund route, the shift routes, the payment history and the data of a customer for services, the online payment session, the provider webhook, the saved cards of a customer and the money of the gift cards. */
 export function buildApp(deps: AppDeps): Express {
   return createService({
     serviceName: deps.serviceName,
@@ -52,6 +53,7 @@ export function buildApp(deps: AppDeps): Express {
       registerRefundRoutes(app, { pool: deps.pool, service: deps.refunds, guards });
       registerShiftRoutes(app, { pool: deps.pool, service: deps.shifts, guards });
       registerHistoryRoutes(app, deps.history, deps.auth);
+      registerCustomerDataRoutes(app, deps);
       registerOnlineRoutes(app, { pool: deps.pool, online: deps.online, cards: deps.cards, provider: deps.provider });
       registerGiftCardRoutes(app, deps);
       registerCardRoutes(app, { cards: deps.cards, auth: deps.auth, csrf: guards.csrf, venueId: deps.venueId });
